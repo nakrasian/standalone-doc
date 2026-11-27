@@ -239,7 +239,11 @@ export function normalizePass(content) {
        `data-generated` — paste sanitization removes both before this runs, so a foreign
        wrapper can never claim one. */
     if (WRAPPER_TAGS.has(tag) || !BLOCK_TAGS.has(tag)) {
-      const authored = node.id || node.hasAttribute("data-generated");
+      const authored = node.id || node.hasAttribute("data-generated")
+        /* A slot's identity is its host key: unwrapping it would lift the host out of
+           the element the claim is recorded against, and the block could no longer say
+           what happened to its result. */
+        || node.hasAttribute("data-marimo-slot");
       if (authored && hasBlockDescendant(node) && (tag === "div" || tag === "section")) {
         continue;
       }
@@ -695,6 +699,12 @@ export function createEditor(deps = {}) {
       // Runtime bytes are derived. Keeping an iframe (or its blob: URL) in
       // an undo snapshot would restore a dead frame and pin the blob.
       clone.querySelectorAll("[data-runtime='ephemeral']").forEach((n) => n.replaceChildren());
+      /* A projection host is the session's, not the author's text: it was *moved* here
+         from `#marimo-library`, and a cloned host is the one gesture Studio cannot
+         survive (it re-adopts by site id, so the copy works and then stacks output).
+         The snapshot keeps the slot and drops the tenant; `restore()` re-attaches the
+         same node. */
+      clone.querySelectorAll("[data-marimo-host]").forEach((n) => n.remove());
       clone.querySelectorAll("figure.figure").forEach((n) => {
         n.removeAttribute("data-selected");
         n.removeAttribute("data-mounted");
@@ -724,6 +734,12 @@ export function createEditor(deps = {}) {
     }
 
     function restore(snap, cause = "undo") {
+      /* Hosts leave the subtree before it is replaced — a detached host is a lost one,
+         and re-creating it from the snapshot's markup is the gesture Studio forbids.
+         They wait in the library, outside `#content`, and `scan()` below claims the
+         restored slots with the same nodes. */
+      const hosts = deps.optional ? deps.optional("hosts")() : null;
+      hosts?.parkAll?.();
       figures().unmountAll();
       signals.mute(() => {content.innerHTML = snap.html;});
       applySelection(snap.sel);
@@ -732,6 +748,7 @@ export function createEditor(deps = {}) {
       status.refresh();
       pagination.schedule();
       figures().scan();
+      hosts?.scan?.();
       /* The DOM was replaced under a muted observer, so nothing that renders *from* the
          document — a plugin's derived labels, a reference list — has heard about it. This is
          the event it listens for (`host.on("restore")`), and it is emitted after the restore

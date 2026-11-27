@@ -43,6 +43,19 @@
       "assetBytes": 1455865,
       "about": "A GenomeSpy map as a figure: pick a .spec.json, hover a gene, clamp the window to the locus, and export the engine's own SVG on print and PDF."
     },
+    "marimo": {
+      "label": "Notebook hosts",
+      "version": "0.1.0",
+      "api": 4,
+      "island": "sealed",
+      "entry": "marimo",
+      "manifest": "plugins/marimo.json",
+      "bytes": 1157,
+      "sha384": "sha384-dDGE4+Bo9gq/cvRDMhyIKjoO6f9UgnSyHVLpRFwXjGfw4Kgh+FsuFbIbP/yg6wb+",
+      "assets": 1,
+      "assetBytes": 5862,
+      "about": "Inspect the notebook results a Studio view places: one row per block, its host key, what the session says about it, and the diagnostic the next build would report. Repository of the document's own library, not of the notebook: adding a result is a rebuild, never a page action."
+    },
     "pandoc-export": {
       "label": "Pandoc export",
       "version": "0.1.2",

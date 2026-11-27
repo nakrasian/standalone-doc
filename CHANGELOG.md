@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased — notebook results as document blocks
+
+A document can now place live marimo notebook results beside its own prose, paginated and
+styled by this runtime, and saved as the authored element rather than as a session's output.
+The notebook runs in marimo Studio; this side owns the document half.
+
+### Added
+
+- **`#marimo-library` and `[data-marimo-slot]`** — a block names a notebook result
+  (`cell:<name>`, `output:<variable>`, `value:<selector>`) and receives the one host that
+  answers it. The host is *moved* out of the library into the block, once: Studio resolves
+  hosts by site id, so a clone appears to work and then stacks duplicate output. A block is
+  atomic to the planner and re-measures itself while its result resolves.
+- **`src/hosts.js`, capability `hosts`** (`scan`, `usage`, `diagnostics`, `libraryMarkup`) and
+  host api **4**. Every mode builds it: a viewer with slots and no module would show empty
+  blocks.
+- **A block states its own condition** — `pending`, `live`, `missing`, `error` (with the
+  host's `data-marimo-diagnostic-code`), or `unavailable` when nothing answered at all. The
+  notice is `data-runtime="ephemeral"`, so a save never carries it.
+- **`plugins/marimo/`** — a panel listing each block's host, state and diagnostic, plus a
+  re-claim command. It declares no `insert` contribution on purpose: a host the page invents
+  has no projection site, so adding a result is an edit to the view's source and a rebuild.
+- **`#app-shell`** around the document, and `docs/HOSTS.md` for the contract.
+
+### Changed
+
+- **Undo is host-safe.** The history snapshot keeps the slot and drops its tenant; `restore()`
+  parks every host in the library before replacing `#content` and re-claims the restored slots
+  with the *same* nodes. A copy's markup is no longer a source of hosts.
+- **A slot is authored markup.** Normalization no longer unwraps a `[data-marimo-slot]`
+  container, which would have lifted the host out of the element its claim is recorded
+  against.
+- **The save path refuses session facts.** `session.strip()` removes `[data-marimo-host]`,
+  restores the empty host from its `<template data-marimo-placeholder>`, and drops the slot's
+  condition; `session.problems()` names any of those that survives.
+- Two toast specs waited for *a* toast rather than for its message, and failed on a loaded
+  machine; they now wait for the state they assert.
+
 ## v0.14.0 — 2026-11-26
 
 Five changes that only make sense together: the library can now replace a document's **loader**,

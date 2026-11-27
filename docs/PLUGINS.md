@@ -77,9 +77,11 @@ export async function createWhiteboard(deps = {}) {
 
 Capabilities today: `figures` (`insertHTML`, `scan`, `usage`), `editor` (`insertBlock`,
 `insertInline`, `exec`, `setBlock`, `blockAt`), `pagination` (`defineBlock`, `strategy`),
-`status` (`refresh`, `markDirty`), and `settings` (`open({tab})` — the host's own Document
-settings sheet, which is where a runtime update lives). A capability exists only when the
-module providing it was built — a view-mode document has no `editor` and no `settings`.
+`status` (`refresh`, `markDirty`), `hosts` (`scan`, `usage`, `diagnostics`,
+`libraryMarkup` — a document's notebook results, read-only), and `settings` (`open({tab})` —
+the host's own Document settings sheet, which is where a runtime update lives). A capability
+exists only when the module providing it was built — a view-mode document has no `editor`
+and no `settings`.
 
 `insertBlock()` leaves a text block below the atomic block it inserted (a contenteditable
 region cannot hold a caret inside `contenteditable="false"` content), reusing the block
@@ -430,6 +432,7 @@ change; a plugin that wants to survive that should declare the version it was wr
 | 1 | the table above minus the last two rows: `figures`, `editor.insertBlock`, `status` |
 | 2 | `editor.insertInline`, `pagination.defineBlock`, the `inline` contribution kind, `host.on("restore")`, `data-atomic`, and the `data-plugin-style` rule |
 | 3 | an `insert` contribution states its own `width`/`height` and its `exports`; the `compute` island profile; `figure-export` (a figure draws its own vector export) |
+| 4 | the `hosts` capability: `scan`, `usage`, `diagnostics`, `libraryMarkup` — a document's notebook results, for a panel that reports them. It cannot *add* one: a host is a build-time site, so there is no insert contribution for it |
 
 A plugin that inserts inline content must declare `2`: on an older host it would activate and
 then fail halfway through an insertion, which is precisely what the field prevents.

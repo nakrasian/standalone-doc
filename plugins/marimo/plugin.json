@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "marimo",
+  "label": "Notebook hosts",
+  "version": "0.1.0",
+  "api": 4,
+  "island": "sealed",
+  "entry": "marimo",
+  "about": "Inspect the notebook results a Studio view places: one row per block, its host key, what the session says about it, and the diagnostic the next build would report. Repository of the document's own library, not of the notebook: adding a result is a rebuild, never a page action.",
+  "publishBase": "runtime",
+  "orderBase": 900,
+  "pinBase": 940,
+  "copies": [
+    {
+      "id": "marimo",
+      "kind": "js",
+      "file": "plugins/marimo/marimo.js",
+      "as": "marimo.js",
+      "factory": "createMarimo"
+    }
+  ],
+  "pins": [],
+  "contributes": {
+    "panel": [{ "id": "hosts", "label": "Notebook results" }],
+    "command": [{ "id": "rescan", "label": "Re-claim notebook hosts" }]
+  }
+}

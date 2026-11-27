@@ -120,6 +120,9 @@ const REGIONS = [
   { id: "status", kind: "js", order: 60, label: "Status line", requiredBy: ["edit"]  },
   { id: "editor", kind: "js", order: 70, label: "Editor", requiredBy: ["edit"]  },
   { id: "figures", kind: "js", order: 80, label: "Figures", requiredBy: ["*"]  },
+  /* Notebook projection hosts: a Studio view's slots, and the one move each host gets.
+     Every mode builds it — a viewer with slots and no module would show empty blocks. */
+  { id: "hosts", kind: "js", order: 82, label: "Notebook hosts", requiredBy: ["*"]  },
   { id: "comments", kind: "js", order: 76, label: "Comments", requiredBy: ["*"], capability: "comments"  },
   { id: "policy", kind: "js", order: 85, label: "Save policy", requiredBy: ["edit"]  },
   /* `["edit", "comment"]`: the two modes that write. A viewer has no sink and no

@@ -265,6 +265,68 @@ body {
   text-indent: 0;
 }
 
+/* ===== Notebook projection hosts (marimo Studio views) =====
+   Three rules, and each one is a constraint from Studio's side rather than a design
+   choice:
+
+   - `#app-shell` must exist and must contain every host. Studio 500s a page whose hosts
+     sit outside it. `display: contents` is the whole implementation: the wrapper takes
+     no box, so the body stays the flex column it was and `#viewport` keeps its own
+     geometry. A wrapper with a box would move every page by its background.
+   - `#marimo-library` parks the authored hosts. It is inside the shell (see above),
+     outside `#content` (the planner measures `#content`'s children, and a hidden library
+     must never be one), and hidden. A host is moved *out* of it, never cloned.
+   - a slot is an ordinary atomic block. Its height is unknown until the result resolves,
+     so it reserves a line and states its condition in place at that size. */
+#app-shell {
+  display: contents;
+}
+
+#marimo-library {
+  display: none;
+}
+
+#content > [data-marimo-slot] {
+  min-block-size: 1.5rem;
+}
+
+#content > [data-marimo-slot][data-marimo-live] {
+  min-block-size: 0;
+}
+
+/* The host is a block of the document: as wide as the column, no wider. */
+#content > [data-marimo-slot] > [data-marimo-host] {
+  display: block;
+  max-inline-size: 100%;
+}
+
+/* A snapshot is the authored fallback inside a slot — what a reader without a notebook
+   gets. Once the live host is in place the snapshot steps aside, and print uses it
+   again: a resolved widget prints as whatever it happened to be showing. */
+[data-marimo-slot][data-marimo-live] > [data-marimo-snapshot] {
+  display: none;
+}
+
+/* A block's condition, in the block. Not a toast, not a card at the top of the page:
+   the reader is looking at this result, and a notebook that renamed a cell has to say
+   so where the result was, including in print. */
+[data-marimo-notice] {
+  margin: 0;
+  padding: .5rem .65rem;
+  border-inline-start: 3px solid #b7791f;
+  border-radius: 3px;
+  background: #fffbeb;
+  color: #422006;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+[data-marimo-notice][data-marimo-tone="error"],
+[data-marimo-notice][data-marimo-tone="missing"] {
+  border-inline-start-color: #cf222e;
+  background: #fff5f5;
+  color: #4c0519;
+}
+
 /* ===== Figures (images, standalone HTML, media) =====
    A figure is one block in the flow. Its frame has a deterministic
    height before any bytes decode or any iframe loads, so the pagination

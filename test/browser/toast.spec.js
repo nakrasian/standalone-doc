@@ -108,7 +108,12 @@ test("a failed save speaks once, assertively, and stays until dismissed", async 
     route.fulfill({status: 200, contentType: "text/html; charset=utf-8", body: "<!doctype html><p>sign in</p>"}));
 
   await page.click("[data-save]:visible");
-  await page.waitForFunction(() => !document.querySelector("[data-toast]").hidden);
+  /* "Saving…" comes first; the failure replaces it. Wait for the tone that says the write
+     failed rather than for any toast at all. */
+  await page.waitForFunction(() => {
+    const el = document.querySelector("[data-toast]");
+    return Boolean(el) && !el.hidden && el.dataset.tone === "error";
+  }, null, {timeout: 10_000});
 
   const state = await toastState(page);
   expect(state.tone).toBe("error");
@@ -172,7 +177,9 @@ test("the corner is the way back only when there is somewhere to go", async ({ p
     });
   });
   await page.keyboard.press("ControlOrMeta+s");
-  await page.waitForFunction(() => !document.querySelector("[data-toast]").hidden);
+  /* The toast appears as "Saving…" and settles as "Saved…"; a loaded machine reaches the
+     assertion between the two, so wait for the message, not just for the element. */
+  await page.waitForFunction(() => /Saved/.test(document.querySelector("[data-toast]")?.textContent || ""), null, {timeout: 10_000});
   expect(written).toBe("PUT");
   expect(await toastState(page)).toMatchObject({text: "Saved to the library", tone: "ok", visible: true});
 });

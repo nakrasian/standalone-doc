@@ -1,0 +1,266 @@
+import { test, expect } from "@playwright/test";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+/* A notebook result is one block of the document, and the document owns it.
+ *
+ * The five things a Studio view needs from the pager, asserted against the shipped
+ * modules (not a model):
+ *
+ *   1. the host is *moved* into its slot, once, and a pagination pass leaves the same
+ *      node in place — a clone is the one gesture Studio cannot survive;
+ *   2. a host that grows re-cuts the pages without anyone calling refresh();
+ *   3. undo across a paragraph beside the host leaves the host alive — the snapshot
+ *      keeps the slot and drops the tenant, and restore re-attaches the same node;
+ *   4. a save emits the authored empty host and none of the session's stamps;
+ *   5. a block with no host in the library says so, in place.
+ *
+ * Studio itself is not needed: a host is an element whose `data-state` moves, and that
+ * is the whole of the contract this side reads. lab/020 measured the other side.
+ */
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const fileUrl = "file://" + path.join(ROOT, "index.html");
+
+const LINE = "A paragraph of the kind a report is mostly made of, long enough that the column takes a few lines and the page fills at a realistic rate. ";
+
+/** Enough text that the fixture spans pages at every viewport the suite runs at. */
+const blocks = (count) => Array.from({length: count}, (_, i) => ({tag: "p", text: `Paragraph ${i + 1}. ${LINE.repeat(2)}`}));
+
+async function boot(page) {
+  const problems = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  await page.goto(fileUrl);
+  await page.waitForFunction(
+    () => ["ready", "failed"].includes(globalThis.StandaloneDoc?.state),
+    null,
+    {timeout: 15_000},
+  );
+  expect(await page.evaluate(() => globalThis.StandaloneDoc.state), problems.join(" | ")).toBe("ready");
+  return problems;
+}
+
+/**
+ * A document with one slot in the middle, and the host the slot needs parked in the
+ * library. `marimo-cell` is defined here: a custom element that reports the lifecycle
+ * Studio's own hosts report, and can be told to grow.
+ */
+async function loadDoc(page, {slotKey = "cell:picker", hostName = "picker", paragraphs = 18} = {}) {
+  return page.evaluate(({slotKey, hostName, paragraphs}) => {
+    const content = document.getElementById("content");
+    const library = document.getElementById("marimo-library");
+    const pagination = globalThis.StandaloneDoc.modules.pagination;
+    const editor = globalThis.StandaloneDoc.modules.editor;
+
+    if (!globalThis.customElements.get("marimo-cell")) {
+      globalThis.customElements.define("marimo-cell", class extends HTMLElement {
+        connectedCallback() {
+          if (this.dataset.state) return;
+          this.dataset.state = "connecting";
+          /* Studio's first tick, a frame or two later. */
+          setTimeout(() => {
+            this.dataset.state = "ready";
+            this.dispatchEvent(new CustomEvent("marimo-cell-ready", {bubbles: true, composed: true, detail: {alias: this.getAttribute("name")}}));
+          }, 60);
+        }
+      });
+    }
+
+    const make = (block) => {
+      const el = document.createElement(block.tag);
+      el.textContent = block.text;
+      return el;
+    };
+    const paragraphsHtml = Array.from({length: paragraphs}, (_, i) => make({tag: "p", text: `Paragraph ${i + 1}. ${"A paragraph of the kind a report is mostly made of, long enough that the column takes a few lines and the page fills at a realistic rate. ".repeat(2)}`}));
+    const slot = document.createElement("div");
+    slot.setAttribute("data-marimo-slot", slotKey);
+    content.replaceChildren(...paragraphsHtml.slice(0, 6), slot, ...paragraphsHtml.slice(6));
+    library.innerHTML = `<marimo-cell name="${hostName}"></marimo-cell>`;
+
+    pagination.refresh();
+    editor.history.reset();
+    return {pages: pagination.diagnostics().pages};
+  }, {slotKey, hostName, paragraphs});
+}
+
+async function settle(page) {
+  await page.waitForFunction(() => {
+    const slot = document.querySelector("[data-marimo-slot]");
+    return slot && slot.getAttribute("data-marimo-state") === "live";
+  }, null, {timeout: 10_000});
+  /* Two frames: a fragmenting pass runs in the observer callback, before the next paint. */
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+const pages = (page) => page.evaluate(() => globalThis.StandaloneDoc.modules.pagination.diagnostics().pages);
+
+test("a host is moved into its slot once, and a page pass leaves the same node", async ({page}) => {
+  await boot(page);
+  const before = await loadDoc(page);
+  expect(before.pages).toBeGreaterThan(1);
+  await settle(page);
+
+  const state = await page.evaluate(() => {
+    const slot = document.querySelector("[data-marimo-slot]");
+    const host = slot.querySelector("[data-marimo-host]");
+    return {
+      tag: host?.localName,
+      key: host?.getAttribute("data-marimo-host"),
+      inSlot: Boolean(host) && host.parentElement === slot,
+      stillInLibrary: document.querySelector("#marimo-library marimo-cell") === host,
+      placeholder: document.querySelector("#marimo-library template[data-marimo-placeholder]")?.getAttribute("data-marimo-placeholder"),
+      state: slot.getAttribute("data-marimo-state"),
+      notices: slot.querySelectorAll("[data-marimo-notice]").length,
+      frags: slot.querySelectorAll("[data-frag]").length,
+    };
+  });
+  expect(state).toEqual({
+    tag: "marimo-cell",
+    key: "cell:picker",
+    inSlot: true,
+    stillInLibrary: false,
+    placeholder: "cell:picker",
+    state: "live",
+    notices: 0,
+    frags: 0,
+  });
+
+  /* The decisive one: another plan must not touch the host. */
+  const identity = await page.evaluate(() => {
+    const host = document.querySelector("[data-marimo-slot] [data-marimo-host]");
+    globalThis.__host = host;
+    globalThis.StandaloneDoc.modules.pagination.refresh();
+    const after = document.querySelector("[data-marimo-slot] [data-marimo-host]");
+    return {same: after === globalThis.__host, connected: after.isConnected, state: after.getAttribute("data-state")};
+  });
+  expect(identity).toEqual({same: true, connected: true, state: "ready"});
+});
+
+test("a growing host re-cuts the pages with no manual refresh", async ({page}) => {
+  await boot(page);
+  await loadDoc(page);
+  await settle(page);
+
+  const before = await page.evaluate(() => ({
+    pages: globalThis.StandaloneDoc.modules.pagination.diagnostics().pages,
+    starts: [...document.querySelectorAll("#content > [data-page-start]")].length,
+    height: document.querySelector("[data-marimo-slot] [data-marimo-host]").getBoundingClientRect().height,
+  }));
+
+  /* A result that resolves into something tall: the planner hears about it from the
+     host, not from the caller. Nothing below calls refresh() or schedule() — the loop
+     only adds height, because how much height crosses a page boundary is the font's
+     business (the same reason pagination.spec.js grows its fixture). */
+  const grew = await page.evaluate(async (was) => {
+    const host = document.querySelector("[data-marimo-slot] [data-marimo-host]");
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const filler = document.createElement("div");
+      filler.style.blockSize = "240px";
+      host.append(filler);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      if (globalThis.StandaloneDoc.modules.pagination.diagnostics().pages !== was) return attempt + 1;
+    }
+    return 0;
+  }, before.pages);
+  expect(grew, "the plan never changed while the host grew").toBeGreaterThan(0);
+
+  const after = await page.evaluate(() => ({
+    pages: globalThis.StandaloneDoc.modules.pagination.diagnostics().pages,
+    starts: [...document.querySelectorAll("#content > [data-page-start]")].length,
+    height: document.querySelector("[data-marimo-slot] [data-marimo-host]").getBoundingClientRect().height,
+    stillOne: document.querySelectorAll("[data-marimo-slot] [data-marimo-host]").length,
+  }));
+  expect(after.height).toBeGreaterThan(before.height + 200);
+  expect(after.pages).not.toBe(before.pages);
+  expect(after.stillOne).toBe(1);
+});
+
+test("undo across a paragraph beside the host leaves the same host node", async ({page}) => {
+  await boot(page);
+  await loadDoc(page);
+  await settle(page);
+
+  const hostIdentity = await page.evaluate(() => {
+    globalThis.__host = document.querySelector("[data-marimo-slot] [data-marimo-host]");
+    return Boolean(globalThis.__host);
+  });
+  expect(hostIdentity).toBe(true);
+
+  /* Type in the paragraph after the slot, then undo. The caret has to be in the text,
+     not on the block: a contenteditable at the end of a paragraph is where a writer is. */
+  const target = page.locator("[data-marimo-slot] + p");
+  await target.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Added by the author.");
+  const typed = await target.textContent();
+  expect(typed).toContain("Added by the author.");
+  /* A typing burst is one undo step, recorded 400 ms after the last keystroke. */
+  await page.waitForTimeout(600);
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await target.textContent()) || "").not.toContain("Added by the author.");
+
+  const after = await page.evaluate(() => {
+    const host = document.querySelector("[data-marimo-slot] [data-marimo-host]");
+    return {
+      same: host === globalThis.__host,
+      connected: Boolean(host?.isConnected),
+      state: host?.getAttribute("data-state"),
+      slotState: document.querySelector("[data-marimo-slot]").getAttribute("data-marimo-state"),
+      copies: document.querySelectorAll("marimo-cell").length,
+    };
+  });
+  /* One host, the same node: not restored from markup, not duplicated by a clone. */
+  expect(after).toEqual({same: true, connected: true, state: "ready", slotState: "live", copies: 1});
+});
+
+test("a save emits the authored host and none of the session's stamps", async ({page}) => {
+  await boot(page);
+  await loadDoc(page);
+  await settle(page);
+
+  const saved = await page.evaluate(() => {
+    const session = globalThis.StandaloneDoc.modules.session;
+    const clone = session.strip(document.documentElement.cloneNode(true));
+    /* Assert on the tree, not on the bytes: page-styles.css legitimately *names* these
+       attributes in its selectors, so a substring search on the file would fail on the
+       document that documents the rule. */
+    const host = clone.querySelector("#marimo-library marimo-cell");
+    return {
+      library: clone.querySelector("#marimo-library")?.innerHTML.trim(),
+      hostAttributes: host ? [...host.attributes].map((a) => a.name) : null,
+      hostsInSlots: clone.querySelectorAll("[data-marimo-slot] [data-marimo-host]").length,
+      slotAttributes: [...(clone.querySelector("[data-marimo-slot]")?.attributes || [])].map((a) => a.name),
+      problems: session.problems(new DOMParser().parseFromString(clone.outerHTML, "text/html")),
+    };
+  });
+  expect(saved.library).toBe("<marimo-cell name=\"picker\"></marimo-cell>");
+  expect(saved.hostAttributes).toEqual(["name"]);
+  expect(saved.hostsInSlots).toBe(0);
+  expect(saved.slotAttributes).toEqual(["data-marimo-slot"]);
+  expect(saved.problems).toEqual([]);
+});
+
+test("a block whose host is not in the library says so, in place", async ({page}) => {
+  await boot(page);
+  await loadDoc(page, {slotKey: "cell:not_in_the_notebook", hostName: "picker"});
+  await page.waitForFunction(() => Boolean(document.querySelector("[data-marimo-slot]")?.getAttribute("data-marimo-state")), null, {timeout: 5_000});
+  const state = await page.evaluate(() => {
+    const slot = document.querySelector("[data-marimo-slot]");
+    const notice = slot.querySelector("[data-marimo-notice]");
+    return {
+      state: slot.getAttribute("data-marimo-state"),
+      text: notice?.textContent || "",
+      ephemeral: notice?.getAttribute("data-runtime"),
+      host: slot.querySelectorAll("[data-marimo-host]").length,
+    };
+  });
+  expect(state.state).toBe("missing");
+  expect(state.text).toContain("no-host-in-library");
+  /* The notice is the session's: a save never carries it. */
+  expect(state.ephemeral).toBe("ephemeral");
+  expect(state.host).toBe(0);
+});

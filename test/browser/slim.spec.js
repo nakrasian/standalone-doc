@@ -71,7 +71,7 @@ test("boots entirely from the CDN", async ({ page }) => {
 
   expect(problems).toEqual([]);
   expect(info.state).toBe("ready");
-  expect(info.built).toHaveLength(17);
+  expect(info.built).toHaveLength(18);
   expect(info.signals).toBe("object");
   expect(info.figures).toBe("object");
   expect(info.inlineBlocks).toBe(0);
@@ -127,11 +127,11 @@ test("a view-mode document never asks the CDN for editor assets", async ({ page 
     .map((url) => url.split("/").pop())
     .sort();
 
-  expect(built).toEqual(["apply-settings", "session", "signals", "zoom", "selection", "layout", "pagination", "comments", "figures", "doc-bar"]);
+  expect(built).toEqual(["apply-settings", "session", "signals", "zoom", "selection", "layout", "pagination", "comments", "figures", "hosts", "doc-bar"]);
   /* progress is authoring-only, so a viewer never fetches it. The bar is the opposite:
      view-only, so a view-mode document is the one flavour that does fetch it. */
   expect(fetched).toEqual([
-    "apply-settings.js", "comment-styles.css", "comments.js", "doc-bar-markup.html", "doc-bar-styles.css", "doc-bar.js", "figures.js",
+    "apply-settings.js", "comment-styles.css", "comments.js", "doc-bar-markup.html", "doc-bar-styles.css", "doc-bar.js", "figures.js", "hosts.js",
     "layout.js", "page-styles.css", "pagination.js", "selection.js", "session.js", "signals.js", "zoom.js",
   ]);
 });

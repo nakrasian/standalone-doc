@@ -30,6 +30,24 @@ export function createSession(deps = {}) {
     clone.querySelectorAll("#sheets > *, .page-spacer, [data-emoji-menu], [data-plugin-ui], [data-runtime='ephemeral']")
       .forEach((node) => node.remove());
 
+    /* A resolved notebook host is the session's, not the file's. The authored file
+       carries an *empty* host per result inside `#marimo-library`; the live one was
+       moved into a slot and Studio filled it. Writing the live node would ship a
+       notebook's output as content, and its site id as a claim about a build that has
+       not happened. So: drop the live host from the slot, restore the placeholder its
+       library kept, and let the next build stamp identity again. The slot's own state
+       (`data-marimo-state`, `data-marimo-live`) is session truth and goes with it. */
+    clone.querySelectorAll("[data-marimo-host]").forEach((node) => node.remove());
+    clone.querySelectorAll("[data-marimo-slot]").forEach((slot) => {
+      slot.removeAttribute("data-marimo-state");
+      slot.removeAttribute("data-marimo-live");
+    });
+    clone.querySelectorAll("template[data-marimo-placeholder]").forEach((template) => {
+      const authored = document.createDocumentFragment();
+      authored.append(template.content.cloneNode(true));
+      template.replaceWith(authored);
+    });
+
     /* Pagination never reaches the file. A fragment is a wrapper, not content: move its
        children out, then drop it, so pandoc and a reader see one paragraph. */
     clone.querySelectorAll("[data-frag]").forEach((frag) => {
@@ -114,6 +132,12 @@ export function createSession(deps = {}) {
        the marker. A generic `[style*=margin-block-start]` scan would call an author's own
        inline margin a leak. */
     if (doc.querySelector("[data-emoji-menu]")) found.push("an emoji menu leaked into the file");
+    /* A resolved notebook host is a session fact: the file carries an empty one, and the
+       build stamps its site id. Either leaking means the next build adopts this file's
+       output as its own. */
+    if (doc.querySelector("[data-marimo-host]")) found.push("a resolved notebook host leaked into the file");
+    if (doc.querySelector("[data-marimo-studio-site]")) found.push("a Studio site id leaked into the file");
+    if (doc.querySelector("[data-marimo-state], [data-marimo-live]")) found.push("a slot's condition leaked into the file");
     if (doc.querySelector("#comment-layer")) found.push("the comment layer leaked into the file");
     if (doc.querySelector("dialog[open]")) found.push("a dialog was saved open");
     if (doc.querySelector("[data-menu-panel]:not([hidden])")) found.push("a menu panel was saved open");

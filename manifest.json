@@ -21,8 +21,8 @@
       "order": 10,
       "tag": "style",
       "file": "src/page-styles.css",
-      "bytes": 17582,
-      "sha384": "sha384-xELoTdsJEnRc94khzXFvrRTOaWJUirXEN3UZSDVX+/RdNNctXkYQjBLv1P2YOpFA",
+      "bytes": 19864,
+      "sha384": "sha384-W4wpKi51M8+G2+jRF3va+e5W48phqrwVamc6qjhFoLpamd9uQAwARz3wPoODMVTF",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -205,7 +205,7 @@
       "tag": "script",
       "file": "src/registry.js",
       "bytes": 62315,
-      "sha384": "sha384-tNLzHsyST2Y3dHsaODv7Z5bjQmr5qTpAZGxa7TimNcE0Ztq3XSERuRwVuRSMTgzY",
+      "sha384": "sha384-I470JF527Q9bgjaTVACkMYJ/balAxJ3ow8vkv2jjqKPYqp3W4p2iKG0pyC03f5OH",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -255,8 +255,8 @@
       "order": 8,
       "tag": "script",
       "file": "src/session.js",
-      "bytes": 7095,
-      "sha384": "sha384-5ejiMB/iD1PYLfPHfNJcXDb2Avai6peNIVyPeSCmF1d9pkAwznZ7x8GUDy141JDG",
+      "bytes": 8752,
+      "sha384": "sha384-FP6tjnvjGLPPnOT2S7n8dNledPoo5ifjyOTrK7NJ7uhICdhCZXNg+ZSrZ3m72mXQ",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -464,8 +464,8 @@
       "order": 70,
       "tag": "script",
       "file": "src/editor.js",
-      "bytes": 74602,
-      "sha384": "sha384-Of08MuaQ1M6lwkaA5PWJGpBA/D8cVxy23pdNhmnIkQta1Cm+tZhGRYHrUCKXxiKj",
+      "bytes": 75743,
+      "sha384": "sha384-loXhHBueJXqpnGF6iDL999QVJA1l2lY9i5lpkVIYC3t6DqMnb3LUH6xZlj4vy4pl",
       "mode": "inline",
       "requiredBy": [
         "edit"
@@ -480,6 +480,9 @@
       ],
       "late": [
         "figures"
+      ],
+      "optional": [
+        "hosts"
       ],
       "provides": [
         "init",
@@ -802,6 +805,39 @@
       "role": "module",
       "label": "Dialogs",
       "open": "<div id=\"dialogs\">"
+    },
+    {
+      "id": "hosts",
+      "kind": "js",
+      "order": 82,
+      "tag": "script",
+      "file": "src/hosts.js",
+      "bytes": 15281,
+      "sha384": "sha384-LqXuiCFVaekVgkycyeF9aMAF+M2MtU/jgC/DzwfKfx+pyNHhTWh1ZThYvXM+7VVa",
+      "mode": "inline",
+      "requiredBy": [
+        "*"
+      ],
+      "role": "module",
+      "label": "Notebook hosts",
+      "deps": [
+        "signals",
+        "pagination"
+      ],
+      "optional": [
+        "status"
+      ],
+      "provides": [
+        "scan",
+        "claim",
+        "park",
+        "parkAll",
+        "usage",
+        "diagnostics",
+        "libraryMarkup",
+        "claims"
+      ],
+      "env": true
     },
     {
       "id": "bootstrap",

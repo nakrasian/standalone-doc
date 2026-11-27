@@ -116,7 +116,7 @@ test("construction follows the manifest order, not document order", async ({ pag
   /* Manifest order, even though the blocks were reversed in the file. */
   expect(state.built).toEqual([
     "apply-settings", "session", "signals", "zoom", "selection", "progress", "layout", "pagination",
-    "status", "editor", "comments", "figures", "policy", "autosave", "toolbar", "plugins", "export",
+    "status", "editor", "comments", "figures", "hosts", "policy", "autosave", "toolbar", "plugins", "export",
   ]);
   expect(state.signals).toBe("object");
   expect(state.figures).toBe("object");
@@ -176,8 +176,8 @@ test("a view-mode document boots without the editor", async ({ page }) => {
   expect(state.state).toBe("ready");
   /* `comments` is not an editing module: it is gated by the *capability*, which this
      hand-edited copy still declares (the mode is the runtime's read-only clamp). */
-  expect(state.built).toEqual(["apply-settings", "session", "signals", "zoom", "selection", "layout", "pagination", "comments", "figures", "doc-bar"]);
-  expect(state.constructed).toEqual(["apply-settings", "comments", "doc-bar", "figures", "layout", "pagination", "selection", "session", "signals", "zoom"]);
+  expect(state.built).toEqual(["apply-settings", "session", "signals", "zoom", "selection", "layout", "pagination", "comments", "figures", "hosts", "doc-bar"]);
+  expect(state.constructed).toEqual(["apply-settings", "comments", "doc-bar", "figures", "hosts", "layout", "pagination", "selection", "session", "signals", "zoom"]);
   /* The lock is the loader's job, from the settings block — not the markup's. */
   expect(state.mode).toBe("view");
   expect(state.editable).toBe("false");
@@ -286,8 +286,9 @@ test.describe("boot dialog", () => {
     const seen = await dialog(page);
     expect(seen.open).toBe(false);
     expect(seen.phase).toBe("ready");
-    /* One row per non-infra asset in the plan: the comments bundle and its sheet. */
-    expect(seen.rows).toBe(24);
+    /* One row per non-infra asset in the plan: the comments bundle, its sheet, and the
+       notebook-host module every mode builds. */
+    expect(seen.rows).toBe(25);
     expect(seen.barNow).toBe("100");
   });
 

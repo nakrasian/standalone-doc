@@ -249,7 +249,9 @@
       "late": [
         "figures"
       ],
-      "optional": [],
+      "optional": [
+        "hosts"
+      ],
       "provides": [
         "init",
         "exec",
@@ -495,6 +497,32 @@
         "syncPrintPage",
         "printLive",
         "printCaptured"
+      ]
+    },
+    {
+      "id": "hosts",
+      "order": 82,
+      "mode": "inline",
+      "requiredBy": [
+        "*"
+      ],
+      "deps": [
+        "signals",
+        "pagination"
+      ],
+      "late": [],
+      "optional": [
+        "status"
+      ],
+      "provides": [
+        "scan",
+        "claim",
+        "park",
+        "parkAll",
+        "usage",
+        "diagnostics",
+        "libraryMarkup",
+        "claims"
       ]
     },
     {
