@@ -29,6 +29,7 @@
     "demo": "node tools/demo.mjs",
     "demo:comments": "node tools/demo-comments.mjs",
     "demo:genome": "node tools/demo-genome.mjs",
+    "demo:marimo": "node tools/demo-marimo.mjs",
     "demo:resilience": "node tools/demo-resilience.mjs"
   },
   "devDependencies": {

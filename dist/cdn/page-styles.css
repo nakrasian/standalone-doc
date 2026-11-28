@@ -153,10 +153,43 @@ body {
   padding-block-end: var(--space-block);
 }
 
-#content> :is(h1, h2, h3, h4, h5, h6) {
-  padding-block-start: var(--space-lead);
-  padding-block-end: var(--space-group);
-  line-height: 1.25;
+/* The document states its own typography, because it can be *embedded*. A Studio view
+   serves this file inside another application, and that application ships a CSS reset:
+   Tailwind's preflight, in `@layer base`, sets `h1..h6 { font-size: inherit; font-weight:
+   inherit }` and `ul, ol, menu { list-style: none }`. A layered author rule beats the UA
+   sheet, so the defaults this document has always relied on vanish exactly where it is
+   hosted — a heading that looks like a paragraph, a list with no bullets.
+
+   These are *fallbacks*, so they carry no specificity: `:where(#content)` contributes zero,
+   which means any deliberate rule — a theme's `#content a.cite`, a plugin's list — still
+   wins, while a layered reset still loses (unlayered beats layered whatever the selector).
+   Scoped to top-level blocks so a notebook result keeps the notebook's typography. */
+:where(#content) > h1 { font-size: 2em; }
+:where(#content) > h2 { font-size: 1.5em; }
+:where(#content) > h3 { font-size: 1.17em; }
+:where(#content) > h4 { font-size: 1em; }
+:where(#content) > h5 { font-size: .83em; }
+:where(#content) > h6 { font-size: .67em; }
+
+:where(#content) > :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 700;
+}
+
+/* Markers are the list's meaning; a reset that removes them removes the structure. */
+:where(#content) ul { list-style: disc; }
+:where(#content) ul ul { list-style: circle; }
+:where(#content) ul ul ul { list-style: square; }
+:where(#content) ol { list-style: decimal; }
+:where(#content) ol ol { list-style: lower-alpha; }
+:where(#content) ol ol ol { list-style: lower-roman; }
+
+/* A link is visibly a link: a reset that inherits the text colour makes one invisible.
+   `LinkText` is the UA's own colour, so this restores the default rather than choosing a
+   palette the document never had. */
+:where(#content) a {
+  color: LinkText;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 #content> :is(h1, h2, h3, h4, h5, h6):first-child {

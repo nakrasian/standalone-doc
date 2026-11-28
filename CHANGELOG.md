@@ -23,6 +23,16 @@ The notebook runs in marimo Studio; this side owns the document half.
   re-claim command. It declares no `insert` contribution on purpose: a host the page invents
   has no projection site, so adding a result is an edit to the view's source and a rebuild.
 - **`#app-shell`** around the document, and `docs/HOSTS.md` for the contract.
+- **`npm run demo:marimo`** — a real notebook, a real provider (`demo/marimo/`), and a real
+  document: prose in `doc.json`, results named by slot, assembled into the shipped viewer and
+  served by Studio. `demo/marimo/check.mjs` asserts the whole thing (18 checks), including a
+  control that changes four blocks at once and an inline value that stays in its sentence.
+- **The document states its own typography.** Headings, list markers and links are UA
+  defaults this runtime had always relied on — and a Studio view serves the document inside an
+  application whose CSS reset, in a cascade layer, flattens `h1..h6` and strips
+  `list-style`. The scale is now stated in `page-styles.css`, scoped to top-level blocks so a
+  notebook result keeps the notebook's typography; `test/browser/embedding.spec.js` holds a
+  reset and a clean page to the same rendering.
 
 ### Changed
 

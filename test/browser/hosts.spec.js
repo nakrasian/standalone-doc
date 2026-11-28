@@ -264,3 +264,66 @@ test("a block whose host is not in the library says so, in place", async ({page}
   expect(state.ephemeral).toBe("ephemeral");
   expect(state.host).toBe(0);
 });
+
+test("an inline value host survives a paragraph split", async ({page}) => {
+  /* A value host is a span inside a sentence, and a sentence is exactly the thing the
+     planner cuts. The slot (and its host) move into the continuation fragment; if the
+     splitter ever copied the paragraph's children instead of moving them, the host would
+     be duplicated and Studio would refuse the second one. */
+  await boot(page);
+  await page.evaluate(() => {
+    const content = document.getElementById("content");
+    const library = document.getElementById("marimo-library");
+    const pagination = globalThis.StandaloneDoc.modules.pagination;
+    const hosts = globalThis.StandaloneDoc.use("hosts");
+    const filler = "A paragraph that has to be cut, because a page break has to fall somewhere and the interesting case is the one that splits a sentence. ";
+    content.innerHTML = `<p>Intro. ${filler.repeat(2)}</p>`
+      + `<p>${filler.repeat(3)}The region total is <span data-marimo-slot="value:totals.orders"></span> orders, and the sentence continues. ${filler.repeat(3)}</p>`
+      + `<p>Closing paragraph.</p>`;
+    /* A value host is not a custom element, so Studio is the only thing that ever sets its
+       state; the fixture says what the session would. */
+    library.innerHTML = '<span mo-value="totals.orders" data-state="ready"></span>';
+    hosts.scan();
+    pagination.setFragmenting(true);
+    pagination.refresh();
+  });
+
+  /* Grow the paragraph until this platform's font metrics produce a cut. */
+  const split = await page.evaluate(() => {
+    const pagination = globalThis.StandaloneDoc.modules.pagination;
+    const grow = " More text, because the fixture must have a cut on this platform too, and a platform's font metrics must not decide whether a cut exists.";
+    for (let attempt = 0; attempt < 5 && !pagination.diagnostics().splits.length; attempt += 1) {
+      /* The longest block is the one that will cross a page on this platform's metrics. */
+      const longest = [...document.querySelectorAll("#content > p")]
+        .reduce((a, b) => (b.textContent.length > a.textContent.length ? b : a));
+      for (let i = 0; i < 8; i += 1) longest.append(grow);
+      pagination.refresh();
+    }
+    return pagination.diagnostics().splits.length;
+  });
+  expect(split).toBeGreaterThan(0);
+
+  const state = await page.evaluate(() => {
+    const slots = [...document.querySelectorAll("[data-marimo-slot='value:totals.orders']")];
+    const hosts = [...document.querySelectorAll("[mo-value='totals.orders']")];
+    const host = hosts[0];
+    return {
+      slots: slots.length,
+      hosts: hosts.length,
+      inSlot: Boolean(host) && host.closest("[data-marimo-slot]") !== null,
+      connected: Boolean(host?.isConnected),
+      state: slots[0]?.getAttribute("data-marimo-state"),
+      inFragment: Boolean(slots[0]?.closest("[data-frag]")),
+      sentence: document.querySelectorAll("#content > p")[1]?.textContent?.includes("The region total is"),
+      fragments: document.querySelectorAll("#content [data-frag]").length,
+    };
+  });
+  /* One host, still inside its slot, wherever the planner put that slot. */
+  expect(state.hosts).toBe(1);
+  expect(state.slots).toBe(1);
+  expect(state.inSlot).toBe(true);
+  expect(state.connected).toBe(true);
+  expect(state.state).toBe("live");
+  expect(state.inFragment || state.fragments > 0).toBe(true);
+  expect(state.sentence).toBe(true);
+});

@@ -21,8 +21,8 @@
       "order": 10,
       "tag": "style",
       "file": "src/page-styles.css",
-      "bytes": 19864,
-      "sha384": "sha384-W4wpKi51M8+G2+jRF3va+e5W48phqrwVamc6qjhFoLpamd9uQAwARz3wPoODMVTF",
+      "bytes": 21637,
+      "sha384": "sha384-ijenY4vH2//M36OMdXAgZGgtamrrD7YM502PvZ854yMDd01rxEcw0bAh0mo7n5re",
       "mode": "inline",
       "requiredBy": [
         "*"
