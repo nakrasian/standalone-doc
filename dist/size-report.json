@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": {
-    "bytes": 894785
+    "bytes": 895770
   },
   "assets": [
     {
@@ -72,7 +72,7 @@
     {
       "id": "session",
       "kind": "js",
-      "bytes": 9458
+      "bytes": 9823
     },
     {
       "id": "signals",
@@ -137,7 +137,7 @@
     {
       "id": "toolbar",
       "kind": "js",
-      "bytes": 101326
+      "bytes": 101712
     },
     {
       "id": "plugins",
@@ -157,7 +157,7 @@
     {
       "id": "hosts",
       "kind": "js",
-      "bytes": 18134
+      "bytes": 18368
     },
     {
       "id": "bootstrap",
@@ -166,8 +166,8 @@
     }
   ],
   "flavors": {
-    "index.html": 894785,
-    "asset-bodies": 872730,
+    "index.html": 895770,
+    "asset-bodies": 873715,
     "markup-and-runtime": 22055,
     "dist/slim.html": 119760
   }

@@ -6,8 +6,10 @@ geometry, and a slot for each result it wants to show. The page is assembled fro
 StandaloneHtml reader, so it paginates, prints and saves like any other document of that kind.
 
 ```sh
-npm run view -- --out=.test-tmp/view         # the reader page, with two markers
-marimo-doc sync   --target analysis.py       # the notebook's vocabulary → hosts.json + library
+npm run view -- --out=.test-tmp/view              # the reader page, with two markers
+npm run view -- --mode=edit --out=.test-tmp/edit  # the same, as a draft (the real editor)
+npm run view -- --mode=comment --out=.test-tmp/comment
+marimo-doc sync   --target analysis.py            # the notebook's vocabulary → hosts.json + library
 marimo-doc build  --view studio/analysis/report --out build/   # the assembled document
 marimo-doc validate --view studio/analysis/report [--target analysis.py]
 ```
@@ -75,19 +77,31 @@ studio/analysis/report/
 It never touches `doc.json`. Exit code is 1 when a block cannot resolve (`--allow-missing`
 turns that into a report), so it is usable as a CI step.
 
-## The page
+## The page, and its flavour
 
-`node build.mjs view --out=<dir>` writes the reader flavour of this repository's document with
-two markers where the provider writes:
+`node build.mjs view --out=<dir> [--mode=view|edit|comment]` writes one of the three StandaloneHtml
+flavours of this repository's document, with two markers where the provider writes:
 
 ```html
 <article id="content"><!-- @doc:content --></article>
 <div id="marimo-library" hidden><!-- @doc:library --></div>
 ```
 
-`viewer-template.json` names the markers and hashes the page, so a provider can refuse a
-template it does not understand. Patching by marker rather than by element boundary is the
-point: the reader's starter body may change, and a copier would publish yesterday's demo.
+`viewer-template.json` names the markers, the flavour and the page's hash, so a provider can
+refuse a template it does not understand. Patching by marker rather than by element boundary
+is the point: the reader's starter body may change, and a copier would publish yesterday's demo.
+
+The flavour decides what the page is for, and the provider ships exactly one editing surface:
+
+| mode | template | editing | the saving path |
+|---|---|---|---|
+| `view` | `buildViewer` — no editor, no toolbar | prose layer (`doc-edit.js`) | **Save doc.json**, the body, via the picker |
+| `edit` | `buildEditor` | the real editor: toolbar, undo, styles | the editor's own save (a copy of the document) |
+| `comment` | `buildEditor` with `mode: "comment"` | comments; prose read-only | comments |
+
+A body with `"edit": true` ships the prose layer **only for a `view` template** — a draft and a
+review have their own surface, and two bars with two saves is a trap. In every flavour a slot is
+`contenteditable="false"`: a result is not text.
 
 ## Captures
 
@@ -115,6 +129,11 @@ author gets **Edit prose**, then **Save doc.json**:
   Studio's default framed view, where a cross-origin frame may not open a picker
   (`SecurityError`); `MARIMO_STUDIO_TRUSTED_SERVER_RUNTIME=1` makes the page top-level and the
   picker works;
+- after a save the page **checks the server**: it fetches its own URL (not a relative path —
+  the page carries a `<base href>` into the build artifact) and compares the `#doc-data` body
+  it serves with the one just written. The footer says *the served page already has this
+  body* or *…still has the OLD body — save over the view's doc.json, not a copy*, because
+  "my edit vanished on reload" is a symptom with two very different causes;
 - host blocks keep the fields the editor does not touch (`capture`, `snapshot`, anything a
   later version adds), matched by slot key;
 - the provider rebuilds on the next request, so the page says *reload to see it*. The body is

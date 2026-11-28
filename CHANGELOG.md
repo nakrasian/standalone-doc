@@ -39,10 +39,23 @@ The notebook runs in marimo Studio; this side owns the document half.
   rather than an error — when there is no notebook at all. A value missing from a sentence is
   an inline `—`, not a paragraph. `demo/marimo/snapshot.mjs` writes the captures;
   `test/browser/view-doc.spec.js` opens the assembled document from `file://`.
+- **Three flavours of a view.** `node build.mjs view --mode=view|edit|comment` writes the reader,
+  the editor, or the review page — same body, same notebook, one editing surface each. A draft
+  gets the real editor (toolbar, undo, styles) over live results; a review gets comments and
+  read-only prose; a view gets the prose layer and *Save doc.json*. `assemble()` ships the
+  prose layer only for a `view` template, and every slot is `contenteditable="false"` in all
+  three, so the caret cannot enter a notebook result.
 - **Editing prose (the write path).** `"edit": true` ships `doc-edit.js`: prose and headings
   become editable (a result never does), and *Save doc.json* writes the body the page was
   built from through the File System Access API, with a download fallback where the picker is
-  blocked. Host blocks keep the fields the editor does not touch, matched by slot key.
+  blocked. Host blocks keep the fields the editor does not touch, matched by slot key. After a
+  save the page asks the server what it now serves and says which happened — *the served page
+  already has this body* (reload) or *…still has the OLD body* (you saved a copy) — because
+  "my edit vanished on reload" has two causes and only one of them is the code's fault.
+- **A built document keeps its title.** The toolbar's title input carried
+  `value="Standalone HTML Doc"` and `initTitle()` wrote it back on boot, renaming every built
+  flavour — a view's `<title>` from its provider, an exported copy, anything. The file's own
+  title now wins; the input starts from it.
 - **`npm run demo:marimo`** — a real notebook, a real provider (`demo/marimo/`), and a real
   document: prose in `doc.json`, results named by slot, assembled into the shipped viewer and
   served by Studio. The notebook shows a text input, a dropdown, a slider, `mo.stat` panels, a

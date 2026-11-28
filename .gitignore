@@ -34,3 +34,17 @@ test/browser/pagination-visual.spec.js-snapshots/
 
 # browser-test scratch fixtures
 .test-tmp/
+
+# The marimo demo is a real project: its view is committed, its build inputs are generated.
+demo/marimo/studio/analysis/report/runtime.html
+demo/marimo/studio/analysis/report/viewer-template.json
+demo/marimo/studio/**/.locks/
+demo/marimo/studio/**/.owners/
+demo/marimo/__marimo__/
+demo/marimo/.venv/
+demo/marimo/uv.lock
+
+# Python build/import artifacts (the provider is installed editable by the demo)
+__pycache__/
+*.egg-info/
+*.pyc

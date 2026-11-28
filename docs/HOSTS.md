@@ -131,7 +131,23 @@ The entry document may be *generated* by `build()`, and hosts may live in a **di
 source file than the entry — measured in `lab/020`, and the reason the doc source can stay
 small (`doc.json` + `library.html` + `runtime.js`).
 
-## 5. Editing prose (the write path)
+## 5. Three flavours, one body
+
+`node build.mjs view --mode=view|edit|comment` writes the same document three ways; the view
+project holds whichever one its `view.toml` is served with, as `runtime.html`.
+
+| mode | page | editing surface | save |
+|---|---|---|---|
+| `view` | reader (no editor) | prose layer (`doc-edit.js`) | **Save doc.json** — the body |
+| `edit` | the real editor | toolbar, undo, styles; results stay live | the editor's own save (a copy) |
+| `comment` | review mode | comments; prose read-only | comments |
+
+One surface at a time, on purpose: `assemble()` ships the prose layer only for a `view`
+template, and every flavour marks a slot `contenteditable="false"`, so the caret cannot enter
+a notebook result. Undo in a draft re-attaches the same host — `test/browser/view-doc.spec.js`
+asserts it on an assembled page, not just on `index.html`.
+
+## 6. Editing prose (the write path)
 
 A body with `"edit": true` ships `doc-edit.js` and a `#doc-data` block. The author edits
 prose and headings only — a result is `contenteditable=false`, because a keystroke inside a
@@ -143,7 +159,7 @@ build input; Studio rebuilds on the next request, so the page says *reload to se
 `DocEdit.serialize()` is a pure function of `#content` and is what the file gets: host blocks
 keep the fields the editor does not touch, matched by slot key.
 
-## 6. What this document does not do
+## 7. What this document does not do
 
 - **insert a result** — a rebuild (see the rule above). A provider's `create()` writes one
   host per `context.output_cells`; the plugin's panel reports what exists, it cannot add;
@@ -153,7 +169,7 @@ keep the fields the editor does not touch, matched by slot key.
   `duplicate-output-host`). Values may repeat; a chart may not, so a running header that
   repeats a chart needs a snapshot, not a second host.
 
-## 7. Where the code lives
+## 8. Where the code lives
 
 | file | role |
 |---|---|

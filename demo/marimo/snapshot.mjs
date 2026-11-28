@@ -4,7 +4,7 @@
  *   npm run demo:marimo            (in one shell)
  *   node demo/marimo/snapshot.mjs  (in another)
  *
- * Writes demo/marimo/assets/<kind>-<target>.png, one per block. The view provider turns a
+ * Writes studio/analysis/report/assets/<kind>-<target>.png, one per block. The provider turns a
  * file with that name into the slot's authored fallback, so it shows until the live host
  * resolves, and it is what a reader without a notebook — or a printout — sees. Commit them,
  * or do not: the convention is "a file that exists", so removing one is how you drop it.
@@ -18,7 +18,7 @@ import {fileURLToPath} from "node:url";
 import {chromium} from "@playwright/test";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const OUT = path.join(ROOT, "demo/marimo/assets");
+const OUT = path.join(ROOT, "demo/marimo/studio/analysis/report/assets");
 const base = (process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "http://127.0.0.1:8149/report/");
 
 const slug = (key) => {
@@ -80,5 +80,5 @@ for (const slot of slots) {
   console.log(`  + assets/${name}  (${slot.key})`);
 }
 
-console.log(`snapshot: ${captured}/${slots.length} blocks captured into demo/marimo/assets/`);
+console.log(`snapshot: ${captured}/${slots.length} blocks captured into ${path.relative(ROOT, OUT)}/`);
 await browser.close();

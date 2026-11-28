@@ -24,28 +24,29 @@ import { fileURLToPath } from "node:url";
  *     trip that a save writes back.
  */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const TMP = path.join(ROOT, ".test-tmp/view-doc");
 const SOURCE = path.join(ROOT, "demo/marimo");
-const TEMPLATE = path.join(ROOT, ".test-tmp/view-doc-template");
+const VIEW_SRC = path.join(SOURCE, "studio/analysis/report");
 
 const hasPython = (() => {
   const probe = spawnSync("python3", ["--version"], { encoding: "utf8" });
   return probe.status === 0;
 })();
 
-function build() {
+function build(mode = "view") {
+  const TMP = path.join(ROOT, `.test-tmp/view-doc-${mode}`);
+  const TEMPLATE = path.join(ROOT, `.test-tmp/view-doc-template-${mode}`);
   fs.rmSync(TMP, { recursive: true, force: true });
   fs.mkdirSync(path.join(TMP, "view"), { recursive: true });
 
-  const template = spawnSync("node", ["build.mjs", "view", `--out=${path.relative(ROOT, TEMPLATE)}`], { cwd: ROOT, encoding: "utf8" });
+  const template = spawnSync("node", ["build.mjs", "view", `--mode=${mode}`, `--out=${path.relative(ROOT, TEMPLATE)}`], { cwd: ROOT, encoding: "utf8" });
   expect(template.status, template.stderr).toBe(0);
 
   for (const file of ["doc.json", "library.html"]) {
-    fs.copyFileSync(path.join(SOURCE, file), path.join(TMP, "view", file));
+    fs.copyFileSync(path.join(VIEW_SRC, file), path.join(TMP, "view", file));
   }
   fs.copyFileSync(path.join(TEMPLATE, "viewer-template.html"), path.join(TMP, "view", "runtime.html"));
   fs.copyFileSync(path.join(TEMPLATE, "viewer-template.json"), path.join(TMP, "view", "viewer-template.json"));
-  fs.cpSync(path.join(SOURCE, "assets"), path.join(TMP, "view", "assets"), { recursive: true });
+  fs.cpSync(path.join(VIEW_SRC, "assets"), path.join(TMP, "view", "assets"), { recursive: true });
 
   const built = spawnSync("python3", [
     "integrations/marimo/marimo_doc/cli.py", "build",
@@ -162,5 +163,102 @@ test.describe("a view assembled without Studio", () => {
     expect(round.sameHosts).toBe(true);
     expect(round.firstProse).toBe(round.originalProse);
     expect(round.inline).toBe(true);
+  });
+});
+
+test.describe("the same view as a draft and a review", () => {
+  test.skip(!hasPython, "the provider's assembly step runs on python3");
+  test.describe.configure({ mode: "serial" });
+
+  test("a draft is the real editor over live results", async ({ page }) => {
+    /* `--mode=edit` is the editor flavour with markers: the author gets the toolbar, undo and
+       the block model, and the notebook results stay where the body put them. The prose layer
+       is *not* shipped — one editing surface, never two. */
+    const out = build("edit");
+    const problems = [];
+    page.on("pageerror", (error) => problems.push(String(error)));
+    await page.goto("file://" + path.join(out, "index.html"));
+    await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 25_000 });
+
+    const state = await page.evaluate(() => {
+      const content = document.getElementById("content");
+      const slot = content.querySelector("[data-marimo-slot]");
+      return {
+        mode: document.documentElement.dataset.mode,
+        title: document.title,
+        editable: content.getAttribute("contenteditable"),
+        modules: Object.keys(globalThis.StandaloneDoc.modules).sort(),
+        editor: Boolean(globalThis.StandaloneDoc.modules.editor),
+        toolbar: Boolean(globalThis.StandaloneDoc.modules.toolbar),
+        proseLayer: document.documentElement.dataset.docEdit ?? null,
+        hostInSlot: Boolean(slot?.querySelector("[data-marimo-host]")),
+        slotEditable: slot?.getAttribute("contenteditable") ?? null,
+        slots: content.querySelectorAll("[data-marimo-slot]").length,
+        hosts: content.querySelectorAll("[data-marimo-host]").length,
+      };
+    });
+    expect(problems).toEqual([]);
+    expect(state.mode).toBe("edit");
+    /* The file's own title survives boot: the toolbar's input is a placeholder, not a claim. */
+    expect(state.title).toBe("Regional orders — quarterly review");
+    expect(state.editable).toBe("true");
+    expect(state.editor).toBe(true);
+    expect(state.toolbar).toBe(true);
+    expect(state.proseLayer).toBeNull();
+    expect(state.hostInSlot).toBe(true);
+    expect(state.slotEditable).toBe("false");
+
+    /* Undo across a host, in the editor, on a page a provider assembled. */
+    const identity = await page.evaluate(() => {
+      globalThis.__host = document.querySelector("[data-marimo-slot] [data-marimo-host]");
+      const target = document.querySelector("#content > p");
+      target.focus();
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      range.collapse(false);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.execCommand("insertText", false, " edited");
+      return Boolean(globalThis.__host);
+    });
+    expect(identity).toBe(true);
+    await page.waitForTimeout(600);
+    const after = await page.evaluate(() => {
+      const undo = globalThis.StandaloneDoc.modules.editor.history.undo();
+      const host = document.querySelector("[data-marimo-slot] [data-marimo-host]");
+      return { undo, same: host === globalThis.__host, connected: Boolean(host?.isConnected), copies: document.querySelectorAll("[data-marimo-host]").length };
+    });
+    expect(after.undo).toBe(true);
+    expect(after.same).toBe(true);
+    expect(after.connected).toBe(true);
+    /* One host per slot, the same count as before the undo: nothing was re-created. */
+    expect(state.hosts).toBe(state.slots);
+    expect(after.copies).toBe(state.hosts);
+  });
+
+  test("a review is comments over live results", async ({ page }) => {
+    const out = build("comment");
+    await page.goto("file://" + path.join(out, "index.html"));
+    await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 25_000 });
+    const state = await page.evaluate(() => {
+      const slot = document.querySelector("#content > [data-marimo-slot]");
+      return {
+        mode: document.documentElement.dataset.mode,
+        editable: document.getElementById("content").getAttribute("contenteditable"),
+        comments: Boolean(globalThis.StandaloneDoc.modules.comments),
+        layer: Boolean(document.getElementById("comment-layer")),
+        proseLayer: document.documentElement.dataset.docEdit ?? null,
+        hostInSlot: Boolean(slot?.querySelector("[data-marimo-host]")),
+        slotEditable: slot?.getAttribute("contenteditable") ?? null,
+      };
+    });
+    expect(state.mode).toBe("comment");
+    expect(state.editable).toBe("false");
+    expect(state.comments).toBe(true);
+    expect(state.layer).toBe(true);
+    expect(state.proseLayer).toBeNull();
+    expect(state.hostInSlot).toBe(true);
+    expect(state.slotEditable).toBe("false");
   });
 });

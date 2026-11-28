@@ -39,6 +39,7 @@ EDIT_SCRIPT = PurePosixPath("doc-edit.js")
 EDIT_TAG = '<script type="module" src="./doc-edit.js"></script>'
 
 TITLE_RE = re.compile(r"<title>[\s\S]*?</title>")
+SETTINGS_RE = re.compile(r'<script id="doc-settings" type="application/json">([\s\S]*?)</script>')
 TOKEN_RE = re.compile(r"\{\{([a-z]+:[^{}]+)\}\}")
 TAG_RE = re.compile(r"^[a-z]+$")
 
@@ -228,6 +229,23 @@ def load_template(page: str, descriptor: str | None = None) -> str:
     return page
 
 
+def page_mode(page: str) -> str:
+    """The template's flavour: `view`, `edit`, `comment`.
+
+    It decides which editing surface a document gets. A *view* has no editor, so prose is
+    edited by the page's own layer and saved to `doc.json`; a *draft* has the real editor,
+    where the document's own save is a copy of the document; a *review* is read-only for
+    prose and writable only for comments.
+    """
+    match = SETTINGS_RE.search(page)
+    if not match:
+        return "edit"
+    try:
+        return json.loads(match.group(1)).get("mode") or "edit"
+    except json.JSONDecodeError:
+        return "edit"
+
+
 def assemble(page: str, body: dict, library: str, *, title: str | None = None,
              editable: bool | None = None, captures: set[str] | None = None,
              edit_source: str | None = None, asset_bytes: dict[str, bytes] | None = None) -> str:
@@ -240,7 +258,10 @@ def assemble(page: str, body: dict, library: str, *, title: str | None = None,
     """
     content = render_content(body, captures)
     title = title or body.get("title") or "Document"
-    editable = body.get("edit", False) if editable is None else editable
+    # One editing surface, never two: the prose layer belongs to a *view*. A draft has the
+    # editor, a review has comments, and neither needs a second bar with a second save.
+    editable = bool(body.get("edit", False)) if editable is None else bool(editable)
+    editable = editable and page_mode(page) == "view"
 
     page = page.replace(CONTENT_MARKER, content, 1)
     page = page.replace(LIBRARY_MARKER, library, 1)

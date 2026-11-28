@@ -89,10 +89,14 @@ const doc = await frame.evaluate(() => {
     ])),
     docData: Boolean(document.getElementById("doc-data")),
     edit: document.documentElement.dataset.docEdit ?? null,
+    modules: Object.keys(globalThis.StandaloneDoc.modules).sort(),
+    commentLayer: Boolean(document.getElementById("comment-layer")),
+    slotEditable: document.querySelector("#content > [data-marimo-slot]")?.getAttribute("contenteditable") ?? null,
+    settings: JSON.parse(document.getElementById("doc-settings").textContent).mode,
   };
 });
 
-check("it is the viewer flavour", doc.mode === "view", `mode=${doc.mode}`);
+check("it is a document of a known flavour", ["view", "edit", "comment"].includes(doc.mode), `mode=${doc.mode}`);
 check("the shell is there", doc.shell);
 check("the title comes from doc.json", /quarterly review/i.test(doc.title), doc.title);
 check("every result is live", doc.hosts.length >= 9 && doc.hosts.every((host) => host.state === "ready"),
@@ -107,7 +111,9 @@ check("the inline totals are the notebook's", Number(doc.inline.orders) === 730 
   `${doc.inline.orders} · ${doc.inline.share}`);
 check("an inline value is in its sentence", doc.inline.inSentence && /total is 730 orders/.test(doc.inline.sentence),
   doc.inline.sentence.slice(0, 56));
-check("it is not editable until you say so", doc.editable === "false", `contenteditable=${doc.editable}`);
+/* A result is not text, in any mode: the caret may not enter one. */
+check("a result is never editable", doc.slotEditable === "false", `slot contenteditable=${doc.slotEditable}`);
+check("the template's flavour is the document's mode", doc.settings === doc.mode, `settings=${doc.settings} mode=${doc.mode}`);
 
 /* The notebook's UI survived the move: every result rendered something, and the shapes
    that are not text — a callout, an accordion, a table — are present as their own content.
@@ -130,9 +136,22 @@ const accordionText = await frame.locator("marimo-cell[name='method']").getByTex
 check("the callout and the accordion are their own content", Boolean(calloutText) && Boolean(accordionText),
   `${calloutText} · ${accordionText.slice(0, 40)}`);
 
-/* The editing layer is present when the body asks for it, and the body it would rewrite is
-   in the page. */
-check("the body ships with an editable document", doc.edit === "on" && doc.docData, `data-doc-edit=${doc.edit}`);
+/* One editing surface, chosen by the flavour:
+     view    — the prose layer and the body it would rewrite
+     edit    — the real editor: toolbar, undo, headings; no second bar
+     comment — comments, and prose that is not yours to change */
+if (doc.mode === "view") {
+  check("a view ships the prose layer and its body", doc.edit === "on" && doc.docData, `data-doc-edit=${doc.edit}`);
+  check("a view is not editable until you say so", doc.editable === "false", `contenteditable=${doc.editable}`);
+} else if (doc.mode === "edit") {
+  check("a draft is the real editor", doc.modules.includes("editor") && doc.modules.includes("toolbar")
+    && doc.editable === "true", `modules=${doc.modules.length}, contenteditable=${doc.editable}`);
+  check("a draft has no second save bar", doc.edit === null && !doc.docData, `data-doc-edit=${doc.edit}`);
+} else {
+  check("a review is comments over live results", doc.modules.includes("comments") && Boolean(doc.commentLayer)
+    && doc.editable === "false", `modules=${doc.modules.length}, contenteditable=${doc.editable}`);
+  check("a review has no prose layer", doc.edit === null, `data-doc-edit=${doc.edit}`);
+}
 
 async function shoot(name, sheetIndex = 0) {
   await frame.evaluate((index) => {
@@ -145,10 +164,16 @@ async function shoot(name, sheetIndex = 0) {
 }
 
 if (shots) {
-  await shoot("01-document", 0);
-  await shoot("02-chart-and-table", 1);
-  await shoot("03-controls-and-verdict", 2);
-  await shoot("04-last-page", 99);
+  /* A numbered set is the reader's document; the other flavours get one picture each, so a
+     later run of a different mode cannot overwrite them. */
+  if (doc.mode === "view") {
+    await shoot("01-document", 0);
+    await shoot("02-chart-and-table", 1);
+    await shoot("03-controls-and-verdict", 2);
+    await shoot("04-last-page", 99);
+  } else {
+    await shoot(`${doc.mode}-mode`, 0);
+  }
 }
 
 /* ---- a control in the document drives the session ---- */
@@ -204,7 +229,8 @@ if (await slider.count()) {
   check("the slider changes the verdict", /short of the target/.test(verdict), verdict.slice(0, 60));
 }
 
-/* ---- the write path ---- */
+/* ---- the write path (a view's) ---- */
+if (doc.mode === "view") {
 
 const roundTrip = await frame.evaluate(() => {
   if (!globalThis.DocEdit) return null;
@@ -244,15 +270,39 @@ const edited = await frame.evaluate(() => {
 });
 check("an edit lands in the serialized body", /EDITED\.$/.test(edited), edited);
 
-/* No host is editable: a keystroke inside a result would be overwritten by the next update. */
-const guard = await frame.evaluate(() => {
-  const slot = document.querySelector("#content > [data-marimo-slot]");
-  globalThis.DocEdit.setEditing(true);
-  const value = slot.getAttribute("contenteditable");
-  globalThis.DocEdit.setEditing(false);
-  return value;
-});
-check("a result is not editable", guard === "false", `contenteditable=${guard}`);
+}
+
+/* ---- the editor's own promise, in a draft: undo keeps the notebook result ---- */
+if (doc.mode === "edit") {
+  const identity = await frame.evaluate(() => {
+    globalThis.__host = document.querySelector("#content > [data-marimo-slot] [data-marimo-host]");
+    const target = document.querySelector("#content > p");
+    target.focus();
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return Boolean(globalThis.__host);
+  });
+  check("the draft has a host to keep", identity);
+  await page.keyboard.type(" typed in the draft");
+  await page.waitForTimeout(700);
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.waitForTimeout(900);
+  const afterUndo = await frame.evaluate(() => {
+    const host = document.querySelector("#content > [data-marimo-slot] [data-marimo-host]");
+    return {
+      same: host === globalThis.__host,
+      connected: Boolean(host?.isConnected),
+      state: host?.getAttribute("data-state"),
+      copies: document.querySelectorAll("marimo-cell, marimo-output, [mo-value]").length,
+    };
+  });
+  check("undo in a draft keeps the same host", afterUndo.same && afterUndo.connected && afterUndo.ready !== false && afterUndo.copies === 11,
+    `same=${afterUndo.same} copies=${afterUndo.copies} state=${afterUndo.state}`);
+}
 
 function report() {
   const width = Math.max(...results.map((row) => row.name.length));

@@ -299,6 +299,9 @@ export function createHosts(deps = {}) {
     if (!placeholder(key)) library()?.append(placeholderFor(host, key));
 
     slot.setAttribute("data-marimo-live", "");
+    /* A result is not text: the caret may not enter one, in an editor or in a prose layer.
+       The editor's own `insertBlock` makes the same promise for an atomic block. */
+    slot.setAttribute("contenteditable", "false");
     slot.append(host);
     host.setAttribute("data-marimo-host", key);
     claims.set(key, {node: host, slot});

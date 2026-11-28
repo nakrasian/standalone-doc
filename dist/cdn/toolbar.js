@@ -147,8 +147,13 @@ export function createToolbar(deps = {}) {
       apply(el.value);
       status.markDirty();
     }));
-    const first = inputs.find((el) => el.value) || inputs[0];
-    if (first) apply(first.value);
+    /* The markup's value is the placeholder a new document starts from, not a claim about
+       this one. A document that carries its own `<title>` — every built flavour, and every
+       page a view provider assembles — keeps it: booting must not rename the file. */
+    const current = (document.title || "").trim();
+    const first = inputs[0];
+    if (current && first && current !== first.value) apply(current);
+    else if (first) apply(first.value);
   }
 
   function setFavicon(emoji) {

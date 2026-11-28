@@ -41,6 +41,9 @@ export function createSession(deps = {}) {
     clone.querySelectorAll("[data-marimo-slot]").forEach((slot) => {
       slot.removeAttribute("data-marimo-state");
       slot.removeAttribute("data-marimo-live");
+      /* The runtime keeps the caret out of a result with `contenteditable="false"`; the
+         authored block says nothing about editing, and the next load sets it again. */
+      slot.removeAttribute("contenteditable");
     });
     clone.querySelectorAll("template[data-marimo-placeholder]").forEach((template) => {
       const authored = document.createDocumentFragment();
@@ -138,6 +141,7 @@ export function createSession(deps = {}) {
     if (doc.querySelector("[data-marimo-host]")) found.push("a resolved notebook host leaked into the file");
     if (doc.querySelector("[data-marimo-studio-site]")) found.push("a Studio site id leaked into the file");
     if (doc.querySelector("[data-marimo-state], [data-marimo-live]")) found.push("a slot's condition leaked into the file");
+    if (doc.querySelector("[data-marimo-slot][contenteditable]")) found.push("a slot's editing guard leaked into the file");
     if (doc.querySelector("#comment-layer")) found.push("the comment layer leaked into the file");
     if (doc.querySelector("dialog[open]")) found.push("a dialog was saved open");
     if (doc.querySelector("[data-menu-panel]:not([hidden])")) found.push("a menu panel was saved open");

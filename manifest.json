@@ -255,8 +255,8 @@
       "order": 8,
       "tag": "script",
       "file": "src/session.js",
-      "bytes": 8752,
-      "sha384": "sha384-FP6tjnvjGLPPnOT2S7n8dNledPoo5ifjyOTrK7NJ7uhICdhCZXNg+ZSrZ3m72mXQ",
+      "bytes": 9101,
+      "sha384": "sha384-UwI4UtpKKkcHHRa8fa7cVoqh84EzXTjot4gJBA2quB9p/WdGMpc5EVXoi0nchAvy",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -684,8 +684,8 @@
       "order": 90,
       "tag": "script",
       "file": "src/toolbar.js",
-      "bytes": 93376,
-      "sha384": "sha384-YsREFzOEgdM1yFjjf3HrfVFYAbCiu8PiaK6iyS+uT9yyenKXD0uIOvpn+m9Y/uQz",
+      "bytes": 93742,
+      "sha384": "sha384-QEvOeN+Wd/Mjf10LcUtMJjN6vIdEMkjblr3rD7RucXVdlgGGUexKLhs8P99zsaCu",
       "mode": "inline",
       "requiredBy": [
         "edit"
@@ -812,8 +812,8 @@
       "order": 82,
       "tag": "script",
       "file": "src/hosts.js",
-      "bytes": 17212,
-      "sha384": "sha384-jdbOICkLcFUF5MXZVnWdHTUiC1Go1lrV2oHW+ccq3GkW08evM5SnLZkYDUz8GvEV",
+      "bytes": 17440,
+      "sha384": "sha384-BQeSwD1SKpHjC4m3+H9F1MG9gpu0N9cffCE9YSRHP7HvzmEEDZ1G7RFUvAt4u4UN",
       "mode": "inline",
       "requiredBy": [
         "*"

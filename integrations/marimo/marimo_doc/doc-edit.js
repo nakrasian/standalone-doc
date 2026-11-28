@@ -65,11 +65,8 @@ function start() {
     editing = next;
     doc.documentElement.dataset.docEditing = editing ? "on" : "off";
     content.setAttribute("contenteditable", editing ? "true" : "false");
-    /* A result is not prose: the caret must not enter one, or a keystroke would end up
-       inside a widget's shadow DOM and vanish on the next update. */
-    for (const slot of content.querySelectorAll("[data-marimo-slot]")) {
-      slot.setAttribute("contenteditable", editing ? "false" : "inherit");
-    }
+    /* The slots keep `contenteditable="false"` (src/hosts.js sets it): a result is not
+       prose, and a keystroke inside a widget would vanish on the next update. */
     toggle.textContent = editing ? "Done" : "Edit prose";
     save.hidden = !editing;
     if (editing) {
@@ -93,8 +90,12 @@ function start() {
       const writable = await handle.createWritable();
       await writable.write(text);
       await writable.close();
-      status.textContent = "Saved doc.json — reload to pick up the rebuild";
       original = body;
+      /* Remembering the handle is a convenience, and a browser may refuse to store one
+         (or to clone it). It must never be able to fail a save that already happened. */
+      keep(handle).catch(() => {});
+      status.textContent = "Saved doc.json — checking what the server serves…";
+      verify(text);
     } catch (error) {
       /* `SecurityError: Sandboxed document` is the framed Studio view: a cross-origin frame
          may not open a file picker. Say which mode would work rather than failing quietly. */
@@ -107,6 +108,41 @@ function start() {
       if (error && error.name === "AbortError") return;
       status.textContent = `Could not save: ${error && error.message ? error.message : error}`;
     }
+  }
+
+  /* A receipt, not a promise: ask the server for this page and compare the body it
+     serves with the one just written. The two ways this goes wrong are both silent to an
+     author — the picker wrote a copy somewhere else, or the build has not caught up — and
+     both look like "my edit vanished on reload". */
+  async function verify(text) {
+    let served = null;
+    try {
+      /* `location.pathname` is the *view*; the page's `<base href>` points at the build
+         artifact, so a relative fetch would go to the wrong place (lab/019 measured it). */
+      const response = await fetch(location.origin + location.pathname, { cache: "no-store" });
+      if (response.ok) served = await response.text();
+    } catch {
+      served = null;
+    }
+    if (served == null) {
+      status.textContent = "Saved doc.json — reload to pick up the rebuild";
+      return;
+    }
+    const match = /<script id="doc-data" type="application\/json">([\s\S]*?)<\/script>/.exec(served);
+    if (!match) {
+      status.textContent = "Saved doc.json — the served page carries no body to compare; reload to see";
+      return;
+    }
+    const blocks = (json) => {
+      try { return JSON.parse(json).blocks || []; } catch { return []; }
+    };
+    const mine = blocks(text);
+    const theirs = blocks(match[1]);
+    const same = mine.length === theirs.length
+      && mine.every((block, index) => (block.text ?? block.slot) === (theirs[index]?.text ?? theirs[index]?.slot));
+    status.textContent = same
+      ? "Saved — the served page already has this body. Reload to read it."
+      : "Saved, but the served page still has the OLD body — save over the view's doc.json, not a copy.";
   }
 
   /* ---- the page ⇄ doc.json ---- */
@@ -171,12 +207,10 @@ function start() {
       const permission = await saved.queryPermission({ mode: "readwrite" }).catch(() => "prompt");
       if (permission === "granted") return saved;
     }
-    const handle = await globalThis.showSaveFilePicker({
+    return globalThis.showSaveFilePicker({
       suggestedName: "doc.json",
       types: [{ description: "Document body", accept: { "application/json": [".json"] } }],
     });
-    await keep(handle);
-    return handle;
   }
 
   function download(text) {
@@ -211,7 +245,11 @@ function start() {
   async function keep(handle) {
     const db = await openDb();
     if (!db) return;
-    db.transaction("handles", "readwrite").objectStore("handles").put(handle, location.pathname);
+    try {
+      db.transaction("handles", "readwrite").objectStore("handles").put(handle, location.pathname);
+    } catch {
+      /* Not a storeable handle: the picker will ask next time, which is the same as new. */
+    }
   }
 
   function readBody() {
