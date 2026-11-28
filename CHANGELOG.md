@@ -23,10 +23,33 @@ The notebook runs in marimo Studio; this side owns the document half.
   re-claim command. It declares no `insert` contribution on purpose: a host the page invents
   has no projection site, so adding a result is an edit to the view's source and a rebuild.
 - **`#app-shell`** around the document, and `docs/HOSTS.md` for the contract.
+- **`node build.mjs view`** — the reader flavour with two markers
+  (`<!-- @doc:content -->`, `<!-- @doc:library -->`) and a `viewer-template.json` that names
+  them and hashes the page, so a provider patches a contract instead of an element boundary.
+  `build` writes it into `dist/`; `check` refuses a stale one.
+- **`integrations/marimo/`** — the view provider as a package (`marimo-doc/doc`), split so
+  only the Studio-facing half imports Studio: `assemble` and `vocab` are standard library.
+  `marimo-doc sync` records the notebook's vocabulary in `hosts.json`, regenerates
+  `library.html` from the body (keeping attributes such as `accept`), and names every block
+  that points at something the notebook no longer has — with a suggestion. `marimo-doc build`
+  assembles the page with no Studio at all, inlined into one file; `validate` checks a project
+  against itself.
+- **Captures and the offline document.** `assets/<kind>-<target>.png` becomes the slot's
+  authored fallback: visible until the live host resolves, and kept — with a muted caption
+  rather than an error — when there is no notebook at all. A value missing from a sentence is
+  an inline `—`, not a paragraph. `demo/marimo/snapshot.mjs` writes the captures;
+  `test/browser/view-doc.spec.js` opens the assembled document from `file://`.
+- **Editing prose (the write path).** `"edit": true` ships `doc-edit.js`: prose and headings
+  become editable (a result never does), and *Save doc.json* writes the body the page was
+  built from through the File System Access API, with a download fallback where the picker is
+  blocked. Host blocks keep the fields the editor does not touch, matched by slot key.
 - **`npm run demo:marimo`** — a real notebook, a real provider (`demo/marimo/`), and a real
   document: prose in `doc.json`, results named by slot, assembled into the shipped viewer and
-  served by Studio. `demo/marimo/check.mjs` asserts the whole thing (18 checks), including a
-  control that changes four blocks at once and an inline value that stays in its sentence.
+  served by Studio. The notebook shows a text input, a dropdown, a slider, `mo.stat` panels, a
+  rendered heading, an SVG chart, marimo's own table, a computed callout and an accordion.
+  `demo/marimo/check.mjs` asserts the whole thing (25 checks), including controls that move
+  four blocks at once, inline values that stay in their sentences, the serializer's round trip
+  and the no-edit rule for results.
 - **The document states its own typography.** Headings, list markers and links are UA
   defaults this runtime had always relied on — and a Studio view serves the document inside an
   application whose CSS reset, in a cascade layer, flattens `h1..h6` and strips

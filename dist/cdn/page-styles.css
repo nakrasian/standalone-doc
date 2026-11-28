@@ -334,9 +334,10 @@ body {
 }
 
 /* A snapshot is the authored fallback inside a slot — what a reader without a notebook
-   gets. Once the live host is in place the snapshot steps aside, and print uses it
-   again: a resolved widget prints as whatever it happened to be showing. */
-[data-marimo-slot][data-marimo-live] > [data-marimo-snapshot] {
+   gets. It steps aside for a *live* result, not merely for a host that was moved in: a
+   document opened from disk has its hosts and no session, and that is exactly the case the
+   capture exists for. */
+[data-marimo-slot][data-marimo-state="live"] > [data-marimo-snapshot] {
   display: none;
 }
 
@@ -351,6 +352,26 @@ body {
   background: #fffbeb;
   color: #422006;
   font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* A capture with no notebook behind it: the result is real, the session is not. Muted,
+   because it is a caption for the image above it, not a failure of this block. */
+[data-marimo-notice][data-marimo-tone="fallback"] {
+  border-inline-start-color: #9aa2ad;
+  background: none;
+  color: #52565e;
+  font-size: 12px;
+  padding-block: .3rem;
+}
+
+/* A number missing from a sentence is a dash, not a paragraph of explanation. */
+[data-marimo-notice][data-marimo-fallback="inline"] {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  color: #6b7280;
+  font: inherit;
 }
 
 [data-marimo-notice][data-marimo-tone="error"],

@@ -21,8 +21,8 @@
       "order": 10,
       "tag": "style",
       "file": "src/page-styles.css",
-      "bytes": 21637,
-      "sha384": "sha384-ijenY4vH2//M36OMdXAgZGgtamrrD7YM502PvZ854yMDd01rxEcw0bAh0mo7n5re",
+      "bytes": 22269,
+      "sha384": "sha384-rCJSaWRkgNqIRTW1VOccNGMqfWB2TjuHJluCZwwNUL9x1n3jkJoo4K8GjyDUXN8S",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -812,8 +812,8 @@
       "order": 82,
       "tag": "script",
       "file": "src/hosts.js",
-      "bytes": 15281,
-      "sha384": "sha384-LqXuiCFVaekVgkycyeF9aMAF+M2MtU/jgC/DzwfKfx+pyNHhTWh1ZThYvXM+7VVa",
+      "bytes": 17212,
+      "sha384": "sha384-jdbOICkLcFUF5MXZVnWdHTUiC1Go1lrV2oHW+ccq3GkW08evM5SnLZkYDUz8GvEV",
       "mode": "inline",
       "requiredBy": [
         "*"

@@ -46,6 +46,9 @@ export function createHosts(deps = {}) {
   /** key → the one host that serves it, and where it currently sits. */
   const claims = new Map();
   const timers = new Map();
+  /* One caption per document, not per block: eight copies of "this is a capture" is a
+     typographic failure, and a reader who has read it once has read it. */
+  let explainedCapture = false;
   let observer = null;
   let scanScheduled = false;
 
@@ -131,7 +134,9 @@ export function createHosts(deps = {}) {
   function noticeFor(slot) {
     let notice = slot.querySelector("[data-marimo-notice]");
     if (!notice) {
-      notice = document.createElement("p");
+      /* The notice is the slot's own kind of box: a `<p>` inside a paragraph would end the
+         sentence it is reporting on. */
+      notice = document.createElement(slot.localName === "span" ? "span" : "p");
       notice.setAttribute("data-marimo-notice", "");
       /* The general "this node is the session's" rule: a notice never reaches a file. */
       notice.setAttribute("data-runtime", "ephemeral");
@@ -147,6 +152,33 @@ export function createHosts(deps = {}) {
     const notice = noticeFor(slot);
     if (state === "live") {
       notice.remove();
+      return;
+    }
+    /* A block with a capture and no session is not a failure: the reader is looking at the
+       authored fallback, and the honest thing to say is what it is, quietly. Everything
+       else — a renamed cell, an error, a silent page with nothing to show — is loud. */
+    const captured = state === "unavailable" ? slot.querySelector("[data-marimo-snapshot]") : null;
+    if (captured) {
+      slot.setAttribute("data-marimo-fallback", "snapshot");
+      notice.textContent = explainedCapture
+        ? ""
+        : "Captured results — open this document with its notebook for the live version.";
+      notice.hidden = explainedCapture;
+      notice.setAttribute("data-marimo-tone", "fallback");
+      explainedCapture = true;
+      return;
+    }
+    slot.removeAttribute("data-marimo-fallback");
+    /* An inline slot is a number inside a sentence. A sentence cannot hold "This block
+       needs a running notebook", so it holds a placeholder and keeps its grammar. */
+    if (slot.localName === "span") {
+      notice.textContent = state === "error" ? "!" : state === "live" ? "" : "—";
+      notice.title = detail.message || WORD[state] || "";
+      notice.setAttribute("data-marimo-tone", state === "error" ? "error" : "fallback");
+      /* The rule targets the notice, the attribute on the slot is for the page's readers
+         (and for a test): it says this block is showing a placeholder, not a result. */
+      notice.setAttribute("data-marimo-fallback", "inline");
+      slot.setAttribute("data-marimo-fallback", "inline");
       return;
     }
     const why = detail.message || WORD[state] || "";

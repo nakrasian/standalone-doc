@@ -82,7 +82,41 @@ Print and `file://` need nothing extra: a live host is real DOM, so it prints as
 renders, and a slot may carry an authored fallback — `<img data-marimo-snapshot>` inside
 it — which stays visible until the live host replaces it.
 
-## 3. What a provider must do
+## 3. The provider package
+
+`integrations/marimo/` is one: `marimo-doc/doc`, with a CLI. It owns the three files a view is
+made of, and it is split so that only the Studio-facing part needs Studio:
+
+| module | imports | job |
+|---|---|---|
+| `marimo_doc.assemble` | standard library | markers, `doc.json` → HTML, library generation, captures, the one-file form |
+| `marimo_doc.vocab` | standard library | `notebook inspect --json` → `hosts.json`, and which blocks name something that is not there |
+| `marimo_doc.cli` | standard library | `sync`, `build`, `validate` |
+| `marimo_doc.provider` | `marimo_studio` | `create` / `inspect` / `build` for Studio |
+
+```sh
+npm run view -- --out=.test-tmp/view      # the reader page, with two markers
+marimo-doc sync --target analysis.py      # hosts.json + library.html + every unknown slot
+marimo-doc build --view studio/a/report --out build/    # assembled, no Studio, one file
+```
+
+**The template contract.** `node build.mjs view` writes the reader flavour with
+
+```html
+<article id="content"><!-- @doc:content --></article>
+<div id="marimo-library" hidden><!-- @doc:library --></div>
+```
+
+and a `viewer-template.json` naming the markers and hashing the page. The provider patches
+the markers; it never copies an element boundary. `marimo-doc build` also inlines the editing
+layer and the captures, because a `file://` page cannot load a sibling module or image — a
+standalone copy is one file.
+
+**Captures.** `assets/<kind>-<target>.png` is the slot's authored fallback when the file
+exists: visible until the live host resolves, kept when there is no notebook at all (with a
+muted caption, not an error), and what print uses.
+
+## 4. What a provider must do
 
 - publish one page with one `<head>`, one `<body>`, one `#app-shell` — Studio validates
   this;
@@ -97,7 +131,19 @@ The entry document may be *generated* by `build()`, and hosts may live in a **di
 source file than the entry — measured in `lab/020`, and the reason the doc source can stay
 small (`doc.json` + `library.html` + `runtime.js`).
 
-## 4. What this document does not do
+## 5. Editing prose (the write path)
+
+A body with `"edit": true` ships `doc-edit.js` and a `#doc-data` block. The author edits
+prose and headings only — a result is `contenteditable=false`, because a keystroke inside a
+widget would be overwritten by the next update — and saves the body it was built from through
+the File System Access API, with a download fallback where the picker is blocked (Studio's
+framed view raises `SecurityError`; trusted mode does not). The save writes `doc.json`, a
+build input; Studio rebuilds on the next request, so the page says *reload to see it*.
+
+`DocEdit.serialize()` is a pure function of `#content` and is what the file gets: host blocks
+keep the fields the editor does not touch, matched by slot key.
+
+## 6. What this document does not do
 
 - **insert a result** — a rebuild (see the rule above). A provider's `create()` writes one
   host per `context.output_cells`; the plugin's panel reports what exists, it cannot add;
@@ -107,7 +153,7 @@ small (`doc.json` + `library.html` + `runtime.js`).
   `duplicate-output-host`). Values may repeat; a chart may not, so a running header that
   repeats a chart needs a snapshot, not a second host.
 
-## 5. Where the code lives
+## 7. Where the code lives
 
 | file | role |
 |---|---|
@@ -116,4 +162,7 @@ small (`doc.json` + `library.html` + `runtime.js`).
 | `src/session.js` | the save rules and their checks |
 | `src/page-styles.css` | shell, library, slot, notice, snapshot |
 | `plugins/marimo/` | the panel: what each block names, and what the session says about it |
-| `test/browser/hosts.spec.js` | the five promises, in three engines |
+| `integrations/marimo/` | the provider package, its CLI, and the editing layer |
+| `tools/demo-marimo.mjs`, `demo/marimo/` | the end-to-end demo: notebook, body, captures, checks |
+| `test/browser/hosts.spec.js` | the page's promises (move, resize, undo, save, failure, capture) |
+| `test/browser/view-doc.spec.js` | the assembled document from `file://`, and the serializer |

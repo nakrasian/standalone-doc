@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "notebook": "analysis.py",
+  "cells": [
+    {
+      "name": null,
+      "runtime_id": "Hbol",
+      "index": 0,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "mo"
+      ],
+      "shows": false
+    },
+    {
+      "name": "orders",
+      "runtime_id": "MJUe",
+      "index": 1,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "counts",
+        "quarter",
+        "quarter_total"
+      ],
+      "shows": false
+    },
+    {
+      "name": "period_control",
+      "runtime_id": "vblA",
+      "index": 2,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "period"
+      ],
+      "shows": true
+    },
+    {
+      "name": "region_control",
+      "runtime_id": "bkHC",
+      "index": 3,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "region"
+      ],
+      "shows": true
+    },
+    {
+      "name": "target_control",
+      "runtime_id": "lEQa",
+      "index": 4,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "target"
+      ],
+      "shows": true
+    },
+    {
+      "name": "kpis",
+      "runtime_id": "PKri",
+      "index": 5,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "region_orders"
+      ],
+      "shows": true
+    },
+    {
+      "name": "headline",
+      "runtime_id": "Xref",
+      "index": 6,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "headline"
+      ],
+      "shows": true
+    },
+    {
+      "name": "chart",
+      "runtime_id": "SFPL",
+      "index": 7,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "bars",
+        "chart",
+        "peak"
+      ],
+      "shows": true
+    },
+    {
+      "name": "table",
+      "runtime_id": "BYtC",
+      "index": 8,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "table"
+      ],
+      "shows": true
+    },
+    {
+      "name": "verdict",
+      "runtime_id": "RGSE",
+      "index": 9,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "actual",
+        "verdict"
+      ],
+      "shows": true
+    },
+    {
+      "name": "method",
+      "runtime_id": "Kclp",
+      "index": 10,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "method"
+      ],
+      "shows": true
+    },
+    {
+      "name": "summary",
+      "runtime_id": "emfo",
+      "index": 11,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "share",
+        "summary"
+      ],
+      "shows": false
+    }
+  ],
+  "variables": [
+    "actual",
+    "bars",
+    "chart",
+    "counts",
+    "headline",
+    "method",
+    "mo",
+    "peak",
+    "period",
+    "quarter",
+    "quarter_total",
+    "region",
+    "region_orders",
+    "share",
+    "summary",
+    "table",
+    "target",
+    "verdict"
+  ]
+}

@@ -327,3 +327,44 @@ test("an inline value host survives a paragraph split", async ({page}) => {
   expect(state.inFragment || state.fragments > 0).toBe(true);
   expect(state.sentence).toBe(true);
 });
+
+test("a block with a capture says what it is when nothing is running", async ({page}) => {
+  /* The offline copy: the host is there, the session is not. The capture is the result, and
+     the block says so in a caption rather than reporting a failure it cannot fix. */
+  await boot(page);
+  await page.evaluate(() => {
+    const content = document.getElementById("content");
+    const library = document.getElementById("marimo-library");
+    const hosts = globalThis.StandaloneDoc.use("hosts");
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    content.innerHTML = `<p>Prose above.</p><div data-marimo-slot="cell:picker"><img data-marimo-snapshot src="${png}" alt=""></div><p>Prose below.</p>`;
+    /* A host that never reports a state: the page is offline. */
+    library.innerHTML = '<marimo-cell name="picker"></marimo-cell>';
+    hosts.scan();
+  });
+
+  /* The silence window is the page's patience, not the test's. */
+  await page.waitForFunction(
+    () => document.querySelector("[data-marimo-slot]")?.getAttribute("data-marimo-state") === "unavailable",
+    null,
+    {timeout: 10_000},
+  );
+  const state = await page.evaluate(() => {
+    const slot = document.querySelector("[data-marimo-slot]");
+    const notice = slot.querySelector("[data-marimo-notice]");
+    const image = slot.querySelector("[data-marimo-snapshot]");
+    return {
+      fallback: slot.getAttribute("data-marimo-fallback"),
+      tone: notice?.getAttribute("data-marimo-tone"),
+      text: notice?.textContent?.trim() ?? "",
+      imageVisible: image.getBoundingClientRect().height > 0,
+      hostsInSlot: slot.querySelectorAll("[data-marimo-host]").length,
+    };
+  });
+  expect(state.fallback).toBe("snapshot");
+  expect(state.tone).toBe("fallback");
+  expect(state.text).toContain("Captured result");
+  /* A live result replaces the capture; a missing session does not hide it. */
+  expect(state.imageVisible).toBe(true);
+  expect(state.hostsInSlot).toBe(1);
+});

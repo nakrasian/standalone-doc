@@ -1,92 +1,44 @@
 {
   "schema": 1,
-  "title": "Regional orders — operations review",
+  "title": "Regional orders — quarterly review",
+  "edit": true,
   "blocks": [
-    {
-      "type": "heading",
-      "level": 1,
-      "text": "Regional orders"
-    },
-    {
-      "type": "prose",
-      "text": "A quarterly review, written as a document and computed by a notebook. Every figure on these pages is a live result: change the region control below and the headline, the chart, the table and the total all move together, because they are four views of one session rather than four copies of a number."
-    },
-    {
-      "type": "prose",
-      "text": "The prose is authored here, in a JSON block list that a provider assembles into a page at build time. The results are named, not embedded: a block says cell:region_control or output:chart, and the page asks the notebook for that result when a reader opens it. Nothing is pasted, so nothing can go stale between the notebook and the document."
-    },
-    {
-      "type": "heading",
-      "level": 2,
-      "text": "Choose a region"
-    },
-    {
-      "type": "prose",
-      "text": "This control is a cell of the notebook. It was moved into this block — once — when the page loaded. Editing it reruns the cells downstream, and this document repaginates when the chart changes height, because a result that has not resolved yet is a block of unknown size."
-    },
-    {
-      "type": "host",
-      "slot": "cell:region_control"
-    },
-    {
-      "type": "heading",
-      "level": 2,
-      "text": "The headline"
-    },
-    {
-      "type": "host",
-      "slot": "cell:headline"
-    },
-    {
-      "type": "prose",
-      "text": "A cell host receives the cell as marimo renders it, controls and all. An output host takes one value out of a cell instead, which is how the chart below appears without the paragraph that happens to be computed beside it in the notebook."
-    },
-    {
-      "type": "heading",
-      "level": 2,
-      "text": "Orders by region"
-    },
-    {
-      "type": "host",
-      "slot": "output:chart"
-    },
-    {
-      "type": "prose",
-      "text": "Two of the four bars are drawn from the same dictionary the table reads, so the chart and the table cannot disagree. That is the whole argument for keeping the computation in the notebook and the layout in the document: one source of numbers, one source of order and wording."
-    },
-    {
-      "type": "heading",
-      "level": 2,
-      "text": "The numbers"
-    },
-    {
-      "type": "host",
-      "slot": "output:rows"
-    },
-    {
-      "type": "prose",
-      "text": "A value host is smaller than an output host. It reads one scalar out of a notebook variable and writes it where the sentence needs it — which is why the total appears inline in this paragraph rather than in a box of its own: this region's total is {{value:summary.orders}} orders, and its share of the quarter is one of the values the notebook keeps beside it."
-    },
-    {
-      "type": "heading",
-      "level": 2,
-      "text": "How to read this page"
-    },
-    {
-      "type": "prose",
-      "text": "The page you are reading is one HTML document. It holds the same pagination, page furniture and typography as any other document this runtime produces, plus a set of slots that a notebook fills. If the notebook is not running — open the assembled file from disk, or serve it without marimo — every slot says so in place, and the document still reads and still prints."
-    },
-    {
-      "type": "prose",
-      "text": "That is the split worth remembering. The notebook owns computation, and the document owns reading. A result can be renamed, removed or recomputed without touching a paragraph, and a paragraph can be rewritten without touching the notebook. What neither can do is invent the other: adding a result means editing library.html and rebuilding, because a host the page creates itself has no identity in the notebook's session."
-    },
-    {
-      "type": "prose",
-      "text": "Pagination is not a print-only concern here. The planner measures every block, cuts where the page ends, and re-plans when a result changes height — which is exactly what happens a second after this page opens, when the chart resolves and the table finishes its first render. A block whose size nobody knows yet is reserved a line and then measured for real."
-    },
-    {
-      "type": "prose",
-      "text": "The page furniture is the document's, not the notebook's: sheets, gaps, folios and the print stylesheet all come from the same runtime that produces any other file of this kind. Nothing about a live result changes the shape of a page, which is why the two halves can be reviewed separately — the notebook for its numbers, the document for its reading order."
-    }
+    { "type": "heading", "level": 1, "text": "Regional orders" },
+    { "type": "prose", "text": "A quarterly review, written as a document and computed by a notebook. Every figure on these pages is a live result: change the period, the region or the target and the headline, the stats, the chart, the table, the verdict and the sentence you are reading all move together — they are views of one session, not copies of a number." },
+    { "type": "prose", "text": "The prose is authored here, in a JSON block list that the view provider assembles into a page at build time. The results are named, not embedded: a block says cell:region_control or output:chart, and the page asks the notebook for that result when a reader opens it. This quarter's total is {{value:summary.orders}} orders across four regions, of which this region is {{value:summary.share_label}}." },
+
+    { "type": "heading", "level": 2, "text": "The review period" },
+    { "type": "prose", "text": "A text input, as a block. Results are the notebook's, so even the period label is a cell: type over it and the headline follows, because the headline reads the same value." },
+    { "type": "host", "slot": "cell:period_control" },
+
+    { "type": "heading", "level": 2, "text": "Choose a region and a target" },
+    { "type": "prose", "text": "Two controls from the same session, in two blocks of the same page. The dropdown picks the region the review is about; the slider sets the number the region is measured against. Neither is a widget this document owns — both were moved out of the parked library into their blocks once, on load." },
+    { "type": "host", "slot": "cell:region_control" },
+    { "type": "host", "slot": "cell:target_control" },
+
+    { "type": "heading", "level": 2, "text": "At a glance" },
+    { "type": "prose", "text": "A row of `mo.stat` panels, then a rendered heading. A cell host receives the cell the way marimo renders it, so a stack of statistics arrives as a stack: the document places the block, and the notebook decides what is in it." },
+    { "type": "host", "slot": "cell:kpis" },
+    { "type": "host", "slot": "cell:headline" },
+
+    { "type": "heading", "level": 2, "text": "Orders by region" },
+    { "type": "host", "slot": "output:chart" },
+    { "type": "prose", "text": "An output host takes one value out of a cell instead of the whole cell, which is how the chart appears without the paragraph computed beside it in the notebook. Its bars are drawn from the same dictionary the table reads, so the two cannot disagree." },
+
+    { "type": "heading", "level": 2, "text": "The numbers" },
+    { "type": "prose", "text": "marimo's own table, sortable and searchable. It is the largest thing on the page and the best argument for a block whose height nobody knows in advance: the planner measures it when it resolves and re-cuts the pages afterwards." },
+    { "type": "host", "slot": "cell:table" },
+
+    { "type": "heading", "level": 2, "text": "Against the target" },
+    { "type": "prose", "text": "A callout whose kind is computed: success over the target, a warning under it. Move the slider above the region's orders and this block changes colour without the document being touched." },
+    { "type": "host", "slot": "cell:verdict" },
+
+    { "type": "heading", "level": 2, "text": "How this page works" },
+    { "type": "prose", "text": "An accordion, for the questions a reader asks once. Collapsed content is still a resolved result, so it is measured as it stands — open all of it and the page re-plans." },
+    { "type": "host", "slot": "cell:method" },
+
+    { "type": "heading", "level": 2, "text": "Editing this document" },
+    { "type": "prose", "text": "Press Edit prose at the bottom of the page, change a sentence, and press Save doc.json. The save writes the body this page was built from — prose and order, not the notebook — and the provider rebuilds on the next request, so a reload shows what you typed. Notebook results are not editable: the caret cannot enter a cell, and a keystroke that did would be overwritten by the next update anyway." },
+    { "type": "prose", "text": "That split is the whole design. The notebook owns computation and the document owns reading; a result can be renamed, removed or recomputed without touching a paragraph, and a paragraph can be rewritten without touching the notebook. What neither can do is invent the other: adding a result means a host in library.html and a rebuild, because a host the page creates itself has no identity in the notebook's session." }
   ]
 }

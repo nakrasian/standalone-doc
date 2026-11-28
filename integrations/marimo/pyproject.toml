@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marimo-doc"
+version = "0.1.0"
+description = "A marimo Studio view whose page is a StandaloneHtml document"
+requires-python = ">=3.10"
+dependencies = ["marimo-studio>=0.4,<0.5"]
+readme = "README.md"
+
+[project.entry-points."marimo_studio.view_provider"]
+doc = "marimo_doc:provider"
+
+[project.scripts]
+marimo-doc = "marimo_doc.cli:main"
+
+[tool.setuptools]
+packages = ["marimo_doc"]
+
+[tool.setuptools.package-data]
+marimo_doc = ["doc-edit.js"]

@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "source": {
-    "bytes": 892082
+    "bytes": 894785
   },
   "assets": [
     {
       "id": "page-styles",
       "kind": "css",
-      "bytes": 24348
+      "bytes": 25056
     },
     {
       "id": "toolbar-styles",
@@ -157,7 +157,7 @@
     {
       "id": "hosts",
       "kind": "js",
-      "bytes": 16139
+      "bytes": 18134
     },
     {
       "id": "bootstrap",
@@ -166,8 +166,8 @@
     }
   ],
   "flavors": {
-    "index.html": 892082,
-    "asset-bodies": 870027,
+    "index.html": 894785,
+    "asset-bodies": 872730,
     "markup-and-runtime": 22055,
     "dist/slim.html": 119760
   }
