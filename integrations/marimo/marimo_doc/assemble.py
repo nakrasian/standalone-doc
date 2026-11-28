@@ -258,10 +258,12 @@ def assemble(page: str, body: dict, library: str, *, title: str | None = None,
     """
     content = render_content(body, captures)
     title = title or body.get("title") or "Document"
-    # One editing surface, never two: the prose layer belongs to a *view*. A draft has the
-    # editor, a review has comments, and neither needs a second bar with a second save.
+    # `editable` is what the author asked for: this document comes from a body, so its Save
+    # writes the body. The *prose bar* is a reader's affordance — a draft has the editor and a
+    # review has comments — but the body writer ships either way, because Save must never
+    # write the artifact.
     editable = bool(body.get("edit", False)) if editable is None else bool(editable)
-    editable = editable and page_mode(page) == "view"
+    prose_bar = editable and page_mode(page) == "view"
 
     page = page.replace(CONTENT_MARKER, content, 1)
     page = page.replace(LIBRARY_MARKER, library, 1)
@@ -269,10 +271,11 @@ def assemble(page: str, body: dict, library: str, *, title: str | None = None,
     if editable:
         if data_body := _data_script(body):
             # In `<head>`: a module script defers, the body block is inert, and the marker
-            # contract stays two comments. `#doc-data` is what the editing layer rewrites —
-            # a save must preserve the fields it does not edit (`capture`, `snapshot`).
+            # contract stays two comments. `#doc-data` is what the writer rewrites — a save
+            # must preserve the fields it does not edit (`snapshot`, and whatever comes next).
             page = TITLE_RE.sub(lambda m: m.group(0) + data_body + edit_tag(edit_source), page, count=1)
-        page = page.replace("<html", '<html data-doc-edit="on"', 1)
+        if prose_bar:
+            page = page.replace("<html", '<html data-doc-edit="on"', 1)
 
     if asset_bytes:
         for name, data in asset_bytes.items():

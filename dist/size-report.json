@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": {
-    "bytes": 895770
+    "bytes": 896778
   },
   "assets": [
     {
@@ -42,7 +42,7 @@
     {
       "id": "doc-bar",
       "kind": "js",
-      "bytes": 13191
+      "bytes": 13536
     },
     {
       "id": "comment-styles",
@@ -137,7 +137,7 @@
     {
       "id": "toolbar",
       "kind": "js",
-      "bytes": 101712
+      "bytes": 102375
     },
     {
       "id": "plugins",
@@ -166,8 +166,8 @@
     }
   ],
   "flavors": {
-    "index.html": 895770,
-    "asset-bodies": 873715,
+    "index.html": 896778,
+    "asset-bodies": 874723,
     "markup-and-runtime": 22055,
     "dist/slim.html": 119760
   }

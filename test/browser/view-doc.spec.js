@@ -32,9 +32,23 @@ const hasPython = (() => {
   return probe.status === 0;
 })();
 
-function build(mode = "view") {
-  const TMP = path.join(ROOT, `.test-tmp/view-doc-${mode}`);
-  const TEMPLATE = path.join(ROOT, `.test-tmp/view-doc-template-${mode}`);
+const built = new Map();
+
+function build(mode = "view", project = "shared") {
+  /* One assembly per (mode, project) for the whole file: `build.mjs view` verifies the tree,
+     and three tests asking for the same draft should not pay for it three times. */
+  const key = `${mode}:${project}`;
+  if (built.has(key)) return built.get(key);
+  const out = assemble(mode, project);
+  built.set(key, out);
+  return out;
+}
+
+function assemble(mode = "view", project = "shared") {
+  /* Three browser projects run in parallel and share a working tree: a fixture directory per
+     (mode, project) is what keeps one engine's assembly out of another's. */
+  const TMP = path.join(ROOT, `.test-tmp/view-doc-${mode}-${project}`);
+  const TEMPLATE = path.join(ROOT, `.test-tmp/view-doc-template-${mode}-${project}`);
   fs.rmSync(TMP, { recursive: true, force: true });
   fs.mkdirSync(path.join(TMP, "view"), { recursive: true });
 
@@ -65,7 +79,7 @@ test.describe("a view assembled without Studio", () => {
   test.describe.configure({ mode: "serial" });
 
   let out;
-  test.beforeAll(() => { out = build(); });
+  test.beforeAll(() => { out = build("view", test.info().project.name); });
 
   test("it is one file, opened from disk", async ({ page }) => {
     const files = fs.readdirSync(out);
@@ -174,7 +188,7 @@ test.describe("the same view as a draft and a review", () => {
     /* `--mode=edit` is the editor flavour with markers: the author gets the toolbar, undo and
        the block model, and the notebook results stay where the body put them. The prose layer
        is *not* shipped — one editing surface, never two. */
-    const out = build("edit");
+    const out = build("edit", test.info().project.name);
     const problems = [];
     page.on("pageerror", (error) => problems.push(String(error)));
     await page.goto("file://" + path.join(out, "index.html"));
@@ -237,8 +251,73 @@ test.describe("the same view as a draft and a review", () => {
     expect(after.copies).toBe(state.hosts);
   });
 
+  test("a draft's Save writes the body, not the page", async ({ page }) => {
+    /* The page is a build artifact. Save is a capability the page provides (`body`), and the
+       editor's own button reaches it: what is written is `doc.json`, never the HTML. A
+       document that provides no such writer saves exactly as it always has. */
+    const out = build("edit", test.info().project.name);
+    await page.goto("file://" + path.join(out, "index.html"));
+    await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 25_000 });
+
+    expect(await page.evaluate(() => globalThis.StandaloneDoc.can("body"))).toBe(true);
+    await page.evaluate(() => {
+      globalThis.__written = null;
+      globalThis.showSaveFilePicker = async () => ({
+        createWritable: async () => ({ write: async (text) => { globalThis.__written = text; }, close: async () => {} }),
+        queryPermission: async () => "granted",
+      });
+    });
+    await page.locator("[data-save]:visible").first().click();
+    await page.waitForFunction(() => globalThis.__written !== null, null, { timeout: 10_000 });
+    const saved = await page.evaluate(() => {
+      const text = globalThis.__written;
+      let parsed = null;
+      try { parsed = JSON.parse(text); } catch {}
+      return {
+        isJson: Boolean(parsed && parsed.schema),
+        blocks: parsed?.blocks?.length ?? 0,
+        title: parsed?.title ?? "",
+        prose: parsed?.blocks?.find((block) => block.type === "prose")?.text?.slice(0, 30) ?? "",
+        html: /^\s*<!doctype|<html/i.test(text),
+        hosts: (parsed?.blocks || []).filter((block) => block.type === "host").length,
+      };
+    });
+    expect(saved.isJson).toBe(true);
+    expect(saved.html).toBe(false);
+    expect(saved.blocks).toBeGreaterThan(20);
+    expect(saved.hosts).toBeGreaterThan(8);
+    expect(saved.title).toBe("Regional orders — quarterly review");
+    expect(saved.prose.startsWith("A quarterly review")).toBe(true);
+  });
+
+  test("an exported copy carries the body, and none of the session", async ({ page }) => {
+    /* "Save as… → HTML" runs `toolbar.save({to: "file"})` — the page, which is the right
+       artifact for a copy. It must not be a dead end: the body it was built from travels in
+       `#doc-data`, and no host or slot condition does. */
+    const out = build("edit", test.info().project.name);
+    await page.goto("file://" + path.join(out, "index.html"));
+    await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 25_000 });
+    const copy = await page.evaluate(() => {
+      const bytes = "<!doctype html>\n" + globalThis.StandaloneDoc.modules.session
+        .strip(document.documentElement.cloneNode(true)).outerHTML;
+      const doc = new DOMParser().parseFromString(bytes, "text/html");
+      return {
+        body: Boolean(doc.getElementById("doc-data")),
+        slots: doc.querySelectorAll("[data-marimo-slot]").length,
+        hosts: doc.querySelectorAll("[data-marimo-host]").length,
+        live: doc.querySelectorAll("[data-marimo-live]").length,
+        guards: doc.querySelectorAll("[data-marimo-slot][contenteditable]").length,
+      };
+    });
+    expect(copy.body).toBe(true);
+    expect(copy.slots).toBeGreaterThan(8);
+    expect(copy.hosts).toBe(0);
+    expect(copy.live).toBe(0);
+    expect(copy.guards).toBe(0);
+  });
+
   test("a review is comments over live results", async ({ page }) => {
-    const out = build("comment");
+    const out = build("comment", test.info().project.name);
     await page.goto("file://" + path.join(out, "index.html"));
     await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 25_000 });
     const state = await page.evaluate(() => {

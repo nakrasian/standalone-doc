@@ -1620,6 +1620,16 @@ export function createToolbar(deps = {}) {
   }
 
   async function save(options = {}) {
+    /* A page can be an *artifact*: a view provider assembles this document from a body of
+       its own (`#doc-data`), so writing the page would write bytes the next build
+       overwrites. Such a page provides a `body` writer, and Save is that writer; a document
+       that provides none saves exactly as it always has. `to: "file"` stays the deliberate
+       way to keep a copy of the page itself. */
+    const standalone = globalThis.StandaloneDoc;
+    if (!options.to && standalone && typeof standalone.can === "function" && standalone.can("body")) {
+      await standalone.use("body").save();
+      return;
+    }
     /* `to: "file"` is the deliberate way out of the library — a copy you keep. */
     const target = options.to === "file" ? null : library();
     let serialized;

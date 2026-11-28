@@ -42,27 +42,47 @@ Only one editing surface is ever shipped. A view has the prose layer; a draft ha
 editor; a review has comments. A notebook result is `contenteditable="false"` in all three,
 because a keystroke inside a widget would be overwritten by the next update.
 
-## Editing and reloading — the loop that works
+## Saving: what each button writes
 
-In the default (framed) view, Studio serves the page inside an opaque-origin frame, where the
-file picker is blocked: **Save downloads `doc.json`** and the page says so. To write in place:
+The page is a **build artifact**. `doc.json` is the source, and the page provides a `body`
+writer that Save reaches in every flavour — so no button writes the artifact.
+
+| where | button | writes |
+|---|---|---|
+| reader (`view`) | *Edit prose* → **Save doc.json** | `doc.json` via the file picker |
+| draft (`edit`) | the toolbar's **Save** (⌘S) | `doc.json`, via the same writer |
+| review (`comment`) | the bar's **Save body** | `doc.json` |
+| any flavour | *File → Save as… → HTML* | a **copy** of the page — with the body inside it |
+| — | `marimo-doc build --view … --out …` | a standalone one-file HTML, from `doc.json` |
+| — | `marimo studio view export` | a static site, from the notebook's prepared states |
+
+A copy carries `<script id="doc-data">` — the body it was built from — so an exported document
+is not a dead end: it can be re-assembled, and a reader without a notebook still gets the
+captures. It carries no host and no slot state.
+
+**You do not rerun the notebook to see a body change.** `marimo run` rebuilds the *view* on
+the next request, so Reload is enough; `analysis.py` is untouched by a prose edit. The
+notebook only needs restarting when *it* changes. `marimo-doc sync` is for the notebook's
+names, not for the body.
+
+In Studio's default framed view the picker is blocked, so Save **downloads `doc.json`** and
+the footer says so. To write in place:
 
 ```sh
 npm run demo:marimo -- --trusted
 ```
 
-Then, on the page: **Edit prose** → change a sentence → **Save doc.json** → choose
-`demo/marimo/studio/analysis/report/doc.json` in the picker → the footer reports what the
-server now serves:
+Then *Edit prose* (or the toolbar's Save) → save over
+`demo/marimo/studio/analysis/report/doc.json` → the footer reports what the server now serves:
 
 | footer | meaning |
 |---|---|
-| *Saved — the served page already has this body. Reload to read it.* | you saved over the view's `doc.json`; Studio rebuilt on the next request |
+| *Saved — the served page already has this body. Reload to read it.* | you overwrote the view's `doc.json`; Studio rebuilt |
 | *Saved, but the served page still has the OLD body — save over the view's doc.json, not a copy.* | the picker wrote somewhere else; nothing will change on reload |
-| *This frame blocks the file picker — downloaded doc.json instead* | you are in framed mode; restart with `--trusted` |
+| *This frame blocks the file picker — downloaded doc.json instead* | framed mode; restart with `--trusted` |
 
-The receipt is a `fetch` of the page's own URL and a comparison of the `#doc-data` block:
-same blocks, same text. That is what makes "my edit vanished" a sentence with a cause.
+A saved file is canonical JSON (`JSON.stringify(body, null, 2)`), so a diff is the sentence you
+typed and nothing else.
 
 ## What to look at
 

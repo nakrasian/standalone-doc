@@ -123,6 +123,13 @@ export function createDocBar(deps = {}) {
   }
 
   async function save() {
+    /* A page assembled from a body saves the body: the document is a build artifact, and
+       the bar's "Save a copy" becomes "save what this was built from". A document with no
+       body writer is unchanged. */
+    if (registry.can?.("body")) {
+      await registry.use("body").save();
+      return null;
+    }
     const html = bytes();
     /* A review copy in a library writes back like any other document. The button says
        "Save a copy", which was true when a copy could only download — and this is the

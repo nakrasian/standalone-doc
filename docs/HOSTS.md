@@ -139,8 +139,13 @@ project holds whichever one its `view.toml` is served with, as `runtime.html`.
 | mode | page | editing surface | save |
 |---|---|---|---|
 | `view` | reader (no editor) | prose layer (`doc-edit.js`) | **Save doc.json** — the body |
-| `edit` | the real editor | toolbar, undo, styles; results stay live | the editor's own save (a copy) |
-| `comment` | review mode | comments; prose read-only | comments |
+| `edit` | the real editor | toolbar, undo, styles; results stay live | **the editor's Save** — the body |
+| `comment` | review mode (a read-only build) | comments; prose read-only | **Save body** — the body |
+
+The page is an artifact, so no Save writes it: the page provides a `body` capability
+(`{save, serialize, body}`) that `toolbar.save()` and the review bar ask for first, and
+`doc-edit.js` implements. `to: "file"` (Save as… → HTML) still writes the page, because a copy
+is a copy — and it carries `#doc-data`, so an exported document knows the body it came from.
 
 One surface at a time, on purpose: `assemble()` ships the prose layer only for a `view`
 template, and every flavour marks a slot `contenteditable="false"`, so the caret cannot enter

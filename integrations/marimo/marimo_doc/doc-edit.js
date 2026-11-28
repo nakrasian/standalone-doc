@@ -1,58 +1,72 @@
-/* doc-edit.js — edit the prose of an assembled notebook document, and save `doc.json`.
+/* doc-edit.js — the document *body*'s writer.
  *
- * The page is a build artifact: `doc.json` in the view project is the source, and the
- * provider assembles the page from it. So "editing the document" means editing *prose* and
- * saving that one file; the notebook is untouched, and the structure (which blocks, in what
- * order, showing which results) stays what the provider built.
+ * A view provider assembles this page from `doc.json`, so the page is an artifact: the body
+ * is the source. This module owns the body in every flavour.
  *
- * This is the v1 write path, and it is deliberately not an editor:
+ *   reader (`view`)      a bar with "Edit prose" → "Save doc.json"
+ *   draft (`edit`)       no bar of its own: the editor's Save reaches the `body` capability
+ *   review (`comment`)   the same, from the review bar
  *
- *   - prose and headings are editable; a notebook result is `contenteditable=false`, so the
- *     caret cannot get inside a widget;
- *   - `Save` writes `doc.json` through the File System Access API, remembering the handle in
- *     IndexedDB, and falls back to a download where the picker is unavailable;
- *   - nothing here runs in a copy that did not ask for it: `assemble()` sets
- *     `<html data-doc-edit="on">` only when the body says `"edit": true`.
+ * The page carries the body in `#doc-data`, which is what a save rewrites and what an
+ * exported copy keeps — so a copy of the document is never a dead end: it can be
+ * re-assembled, or saved, from the file alone.
  *
- * Studio rebuilds on the next request after a build input changes, so the page says
- * "reload to see it" — the same honest reload-per-save the handoff measured.
+ * A notebook result is never editable: `src/hosts.js` keeps `contenteditable="false"` on a
+ * slot, because a keystroke inside a widget would be overwritten by the next update.
  */
-
-const STATUS_ID = "doc-edit-status";
-const DB_NAME = "doc-edit";
 
 const doc = globalThis.document;
 
-if (doc.documentElement.dataset.docEdit === "on") start();
+if (doc.documentElement.dataset.docData === "on" || doc.getElementById("doc-data")) start();
 
 function start() {
   const content = doc.getElementById("content");
-  if (!content) return;
+  const registry = globalThis.StandaloneDoc || null;
+  /* The editor's own "saved" indicator, if this flavour has one: a body save is a save, and
+     leaving the dirty dot on would say otherwise. */
+  const status = () => registry?.modules?.status || null;
 
-  let editing = false;
   let original = readBody();
+  let editing = false;
+  /* The prose bar belongs to a reader. A draft has the editor, a review has comments; both
+     still need the *body* to be the thing that saves, which is the capability below. */
+  const withBar = doc.documentElement.dataset.docEdit === "on";
 
-  const bar = doc.createElement("div");
-  bar.setAttribute("data-doc-edit-bar", "");
-  bar.innerHTML = `
-    <button type="button" data-doc-edit-toggle>Edit prose</button>
-    <button type="button" data-doc-edit-save hidden>Save doc.json</button>
-    <output id="${STATUS_ID}" role="status"></output>
-  `;
-  bar.style.cssText = "position:fixed;inset:auto 0 0 0;display:flex;gap:.5rem;align-items:center;"
-    + "padding:.5rem .75rem;background:#fff;border-top:1px solid #dfe1e6;z-index:2147483646;"
-    + "font:12px/1.4 system-ui,-apple-system,sans-serif;color:#1b1f24";
-  bar.querySelector("button").style.cssText = buttonStyle();
-  bar.querySelectorAll("button").forEach((button) => { button.style.cssText = buttonStyle(); });
-  bar.querySelector(`#${STATUS_ID}`).style.cssText = "color:#52565e;flex:1;text-align:right";
-  doc.body.append(bar);
+  const bar = withBar ? buildBar() : null;
 
-  const toggle = bar.querySelector("[data-doc-edit-toggle]");
-  const save = bar.querySelector("[data-doc-edit-save]");
-  const status = bar.querySelector(`#${STATUS_ID}`);
+  /* A reader's bar says "Save a copy" because a copy is what a bar could write. In a
+     body-backed page Save is the source, so the button says so: a label that promises a
+     copy while the click writes the body is the kind of lie that costs an afternoon. */
+  for (const button of doc.querySelectorAll("#doc-bar [data-save]")) {
+    button.textContent = "Save body";
+    button.title = "Save the document body (doc.json)";
+  }
 
-  toggle.addEventListener("click", () => setEditing(!editing));
-  save.addEventListener("click", () => write());
+  function buildBar() {
+    if (!content) return null;
+    const element = doc.createElement("div");
+    element.setAttribute("data-doc-edit-bar", "");
+    element.innerHTML = `
+      <button type="button" data-doc-edit-toggle>Edit prose</button>
+      <button type="button" data-doc-edit-save hidden>Save doc.json</button>
+      <output id="doc-edit-status" role="status"></output>
+    `;
+    element.style.cssText = "position:fixed;inset:auto 0 0 0;display:flex;gap:.5rem;align-items:center;"
+      + "padding:.5rem .75rem;background:#fff;border-top:1px solid #dfe1e6;z-index:2147483646;"
+      + "font:12px/1.4 system-ui,-apple-system,sans-serif;color:#1b1f24";
+    for (const button of element.querySelectorAll("button")) button.style.cssText = buttonStyle();
+    element.querySelector("output").style.cssText = "color:#52565e;flex:1;text-align:right";
+    doc.body.append(element);
+
+    element.querySelector("[data-doc-edit-toggle]").addEventListener("click", () => setEditing(!editing));
+    element.querySelector("[data-doc-edit-save]").addEventListener("click", () => write());
+    return element;
+  }
+
+  const toggle = bar?.querySelector("[data-doc-edit-toggle]");
+  const saveButton = bar?.querySelector("[data-doc-edit-save]");
+  const statusLine = bar?.querySelector("output");
+
   doc.addEventListener("keydown", (event) => {
     if (!editing) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
@@ -65,16 +79,25 @@ function start() {
     editing = next;
     doc.documentElement.dataset.docEditing = editing ? "on" : "off";
     content.setAttribute("contenteditable", editing ? "true" : "false");
-    /* The slots keep `contenteditable="false"` (src/hosts.js sets it): a result is not
-       prose, and a keystroke inside a widget would vanish on the next update. */
-    toggle.textContent = editing ? "Done" : "Edit prose";
-    save.hidden = !editing;
+    if (toggle) toggle.textContent = editing ? "Done" : "Edit prose";
+    if (saveButton) saveButton.hidden = !editing;
     if (editing) {
       content.focus();
-      status.textContent = "Editing prose — the results stay live";
+      say("Editing prose — the results stay live");
     } else {
-      status.textContent = "";
+      say("");
     }
+  }
+
+  /* One voice for both flavours: a bar's status line where there is one, the document's own
+     toast where there is not (a draft's Save button is in the toolbar). */
+  function say(message, tone = "ok") {
+    if (statusLine) {
+      statusLine.textContent = message;
+      return;
+    }
+    if (message && typeof registry?.toast === "function") registry.toast(message, tone);
+    if (message) console.info("doc.json:", message);
   }
 
   async function write() {
@@ -84,36 +107,39 @@ function start() {
       const handle = await picker();
       if (!handle) {
         download(text);
-        status.textContent = "Downloaded doc.json — replace the view's file with it";
+        say("Downloaded doc.json — replace the view's file with it");
         return;
       }
       const writable = await handle.createWritable();
       await writable.write(text);
       await writable.close();
       original = body;
-      /* Remembering the handle is a convenience, and a browser may refuse to store one
-         (or to clone it). It must never be able to fail a save that already happened. */
+      /* Remembering the handle is a convenience, and a browser may refuse to store one (or
+         to clone it). It must never be able to fail a save that already happened. */
       keep(handle).catch(() => {});
-      status.textContent = "Saved doc.json — checking what the server serves…";
+      /* The document is saved, and the editor's own indicator should say so rather than
+         keeping a dirty dot for a page nobody can write. */
+      status()?.save?.(text.length);
+      say("Saved doc.json — checking what the server serves…");
       verify(text);
     } catch (error) {
       /* `SecurityError: Sandboxed document` is the framed Studio view: a cross-origin frame
          may not open a file picker. Say which mode would work rather than failing quietly. */
       if (error && error.name === "SecurityError") {
         download(text);
-        status.textContent = "This frame blocks the file picker — downloaded doc.json instead "
-          + "(MARIMO_STUDIO_TRUSTED_SERVER_RUNTIME=1 makes the page top-level)";
+        say("This frame blocks the file picker — downloaded doc.json instead "
+          + "(MARIMO_STUDIO_TRUSTED_SERVER_RUNTIME=1 makes the page top-level)", "warn");
         return;
       }
       if (error && error.name === "AbortError") return;
-      status.textContent = `Could not save: ${error && error.message ? error.message : error}`;
+      say(`Could not save: ${error && error.message ? error.message : error}`, "error");
     }
   }
 
-  /* A receipt, not a promise: ask the server for this page and compare the body it
-     serves with the one just written. The two ways this goes wrong are both silent to an
-     author — the picker wrote a copy somewhere else, or the build has not caught up — and
-     both look like "my edit vanished on reload". */
+  /* A receipt, not a promise: ask the server for this page and compare the body it serves
+     with the one just written. The two ways this goes wrong are both silent to an author —
+     the picker wrote a copy somewhere else, or the build has not caught up — and both look
+     like "my edit vanished on reload". */
   async function verify(text) {
     let served = null;
     try {
@@ -125,12 +151,12 @@ function start() {
       served = null;
     }
     if (served == null) {
-      status.textContent = "Saved doc.json — reload to pick up the rebuild";
+      say("Saved doc.json — reload to pick up the rebuild");
       return;
     }
     const match = /<script id="doc-data" type="application\/json">([\s\S]*?)<\/script>/.exec(served);
     if (!match) {
-      status.textContent = "Saved doc.json — the served page carries no body to compare; reload to see";
+      say("Saved doc.json — the served page carries no body to compare; reload to see");
       return;
     }
     const blocks = (json) => {
@@ -140,16 +166,17 @@ function start() {
     const theirs = blocks(match[1]);
     const same = mine.length === theirs.length
       && mine.every((block, index) => (block.text ?? block.slot) === (theirs[index]?.text ?? theirs[index]?.slot));
-    status.textContent = same
+    say(same
       ? "Saved — the served page already has this body. Reload to read it."
-      : "Saved, but the served page still has the OLD body — save over the view's doc.json, not a copy.";
+      : "Saved, but the served page still has the OLD body — save over the view's doc.json, not a copy.",
+      same ? "ok" : "warn");
   }
 
   /* ---- the page ⇄ doc.json ---- */
 
-  /* A pure function of the DOM, exported so a test can assert the round trip without a file
-     system. Host blocks keep whatever the original body said about them (`capture`,
-     `snapshot`, and any field a later version adds), matched by slot key. */
+  /* A pure function of the DOM, exposed so a test can assert the round trip without a file
+     system. Host blocks keep whatever the original body said about them (`snapshot`, and any
+     field a later version adds), matched by slot key. */
   function serialize(root) {
     const known = new Map((original.blocks || [])
       .filter((block) => block && block.type === "host")
@@ -225,7 +252,7 @@ function start() {
   function openDb() {
     return new Promise((resolve) => {
       if (!globalThis.indexedDB) return resolve(null);
-      const request = indexedDB.open(DB_NAME, 1);
+      const request = indexedDB.open("doc-edit", 1);
       request.onupgradeneeded = () => request.result.createObjectStore("handles");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => resolve(null);
@@ -260,8 +287,21 @@ function start() {
     }
   }
 
-  /* A test drives the round trip with no picker and no file. */
-  globalThis.DocEdit = { serialize: () => serialize(content), body: readBody, setEditing, textOf };
+  const api = {
+    serialize: () => serialize(content),
+    body: readBody,
+    write,
+    setEditing,
+    textOf,
+    get editing() { return editing; },
+  };
+  globalThis.DocEdit = api;
+
+  /* The save seam. `toolbar.save()` and the review bar ask for this capability first: a page
+     whose body is the source saves the body, and a document that declares none is unchanged. */
+  if (registry && typeof registry.provide === "function") {
+    registry.provide("body", {save: write, serialize: api.serialize, body: readBody});
+  }
 }
 
 function buttonStyle() {

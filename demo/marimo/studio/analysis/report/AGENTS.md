@@ -21,6 +21,10 @@ from `analysis.py` and are named, never pasted.
   writes them.
 - **Adding a result is a rebuild**: new host in the library (run sync), then rebuild. A host
   the page invents is refused by the notebook's runtime.
+- **Save writes this file, not the page.** The page is an artifact assembled from `doc.json`;
+  the reader's *Save doc.json*, the draft's Save button and the review bar's *Save body* all
+  serialize `#content` back into this body. An HTML copy is the export, and it carries the
+  body inside it.
 
 ## The loop
 

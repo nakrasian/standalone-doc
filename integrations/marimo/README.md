@@ -96,8 +96,8 @@ The flavour decides what the page is for, and the provider ships exactly one edi
 | mode | template | editing | the saving path |
 |---|---|---|---|
 | `view` | `buildViewer` — no editor, no toolbar | prose layer (`doc-edit.js`) | **Save doc.json**, the body, via the picker |
-| `edit` | `buildEditor` | the real editor: toolbar, undo, styles | the editor's own save (a copy of the document) |
-| `comment` | `buildEditor` with `mode: "comment"` | comments; prose read-only | comments |
+| `edit` | `buildEditor` | the real editor: toolbar, undo, styles | **the editor's Save** (doc.json) |
+| `comment` | `buildReadOnly` with `mode: "comment"`, comments `write` | comments; prose read-only | **Save body** (doc.json) |
 
 A body with `"edit": true` ships the prose layer **only for a `view` template** — a draft and a
 review have their own surface, and two bars with two saves is a trap. In every flavour a slot is

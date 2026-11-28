@@ -52,6 +52,18 @@ The notebook runs in marimo Studio; this side owns the document half.
   save the page asks the server what it now serves and says which happened — *the served page
   already has this body* (reload) or *…still has the OLD body* (you saved a copy) — because
   "my edit vanished on reload" has two causes and only one of them is the code's fault.
+- **Save writes the source, not the artifact.** A page assembled from a body provides a
+  `body` capability, and `toolbar.save()` and the review bar ask for it first: in a draft the
+  editor's Save (and ⌘S) writes `doc.json`, and the review bar's button is relabelled **Save
+  body**. A document that provides none saves exactly as it always has, and *Save as… → HTML*
+  still writes the page — a copy that carries `#doc-data`, so an exported document knows the
+  body it was built from. `#doc-data` and the writer now travel in every flavour, not just the
+  reader's.
+- **A comment page is a read-only build.** `--mode=comment` composes it the way the viewer is
+  composed (`buildReadOnly`), instead of taking the editor build and rewriting its settings:
+  the editor's `doc-bar` is an `online` asset, and a copy that *needs* it fails its hash check
+  the moment the working tree moves ahead of the release tag. Caught by the demo: the comment
+  page booted to `doc-bar: hash does not match the manifest`.
 - **A built document keeps its title.** The toolbar's title input carried
   `value="Standalone HTML Doc"` and `initTitle()` wrote it back on boot, renaming every built
   flavour — a view's `<title>` from its provider, an exported copy, anything. The file's own

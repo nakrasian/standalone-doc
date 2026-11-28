@@ -7,6 +7,9 @@
  * The page is served by Studio inside an opaque-origin frame by default, so everything here
  * looks for the frame that holds `#app-shell` rather than assuming the top-level document.
  */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {chromium} from "@playwright/test";
 
 const base = (process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "http://127.0.0.1:8149/report/");
@@ -146,11 +149,14 @@ if (doc.mode === "view") {
 } else if (doc.mode === "edit") {
   check("a draft is the real editor", doc.modules.includes("editor") && doc.modules.includes("toolbar")
     && doc.editable === "true", `modules=${doc.modules.length}, contenteditable=${doc.editable}`);
-  check("a draft has no second save bar", doc.edit === null && !doc.docData, `data-doc-edit=${doc.edit}`);
+  /* No second bar — but the body travels, because the editor's Save writes it. */
+  check("a draft carries its body and no second bar", doc.edit === null && doc.docData,
+    `data-doc-edit=${doc.edit} doc-data=${doc.docData}`);
 } else {
   check("a review is comments over live results", doc.modules.includes("comments") && Boolean(doc.commentLayer)
     && doc.editable === "false", `modules=${doc.modules.length}, contenteditable=${doc.editable}`);
-  check("a review has no prose layer", doc.edit === null, `data-doc-edit=${doc.edit}`);
+  check("a review carries its body and no prose bar", doc.edit === null && doc.docData,
+    `data-doc-edit=${doc.edit} doc-data=${doc.docData}`);
 }
 
 async function shoot(name, sheetIndex = 0) {
@@ -271,6 +277,71 @@ const edited = await frame.evaluate(() => {
 check("an edit lands in the serialized body", /EDITED\.$/.test(edited), edited);
 
 }
+
+/* ---- save: the body, whichever flavour owns the button ---- */
+/* The picker is replaced by a recorder, but a framed view cannot open one at all: then the
+   page *downloads* doc.json. Both are the same promise — the bytes are the body, never the
+   page — so the check accepts either and reads what actually moved. */
+async function bodySave(selector) {
+  const files = [];
+  const onDownload = (download) => {
+    const target = path.join(os.tmpdir(), `marimo-check-${process.pid}-${files.length}-${download.suggestedFilename()}`);
+    files.push({name: download.suggestedFilename(), read: download.saveAs(target).then(() => fs.readFileSync(target, "utf8"))});
+  };
+  page.on("download", onDownload);
+  await frame.evaluate(() => {
+    globalThis.__written = null;
+    window.showSaveFilePicker = async () => ({
+      createWritable: async () => ({ write: async (text) => { globalThis.__written = text; }, close: async () => {} }),
+      queryPermission: async () => "granted",
+    });
+  });
+  const button = frame.locator(selector).first();
+  if (!(await button.count())) return {missing: true};
+  await button.click();
+  await frame.waitForFunction(() => globalThis.__written !== null, null, {timeout: 8_000}).catch(() => {});
+  await page.waitForTimeout(800);
+  page.off("download", onDownload);
+
+  const inPage = await frame.evaluate(() => globalThis.__written);
+  const text = inPage ?? (files.length ? await files[0].read : null);
+  let parsed = null;
+  try { parsed = JSON.parse(text || ""); } catch {}
+  return {
+    wrote: Boolean(text),
+    isJson: Boolean(parsed && parsed.schema),
+    blocks: parsed?.blocks?.length ?? 0,
+    title: parsed?.title ?? "",
+    firstProse: parsed?.blocks?.find((block) => block.type === "prose")?.text?.slice(0, 32) ?? "",
+    downloads: files.map((file) => file.name),
+    html: /^\s*<!doctype|<html/i.test(text || ""),
+  };
+}
+
+/* A reader's Save is behind "Edit prose"; the editor's is on the toolbar. */
+if (doc.mode === "view") await frame.locator("[data-doc-edit-toggle]").click();
+const saved = await bodySave(doc.mode === "view" ? "[data-doc-edit-save]" : "[data-save]:visible");
+check(`${doc.mode === "view" ? "a view's prose bar" : `a ${doc.mode}'s Save button`} writes the body, not the page`,
+  saved.wrote && saved.isJson && saved.blocks === 29 && /^A quarterly review/.test(saved.firstProse) && !saved.html,
+  `${saved.blocks} blocks, title "${saved.title}", downloads ${saved.downloads.join(",") || "none"}`);
+
+/* An exported copy is not a dead end: it carries the body it was built from, and none of the
+   session's stamps. This is the pipeline "Save as… → HTML" runs (`session.strip`). */
+const exported = await frame.evaluate(() => {
+  const bytes = "<!doctype html>\n" + globalThis.StandaloneDoc.modules.session
+    .strip(document.documentElement.cloneNode(true)).outerHTML;
+  const parsed = new DOMParser().parseFromString(bytes, "text/html");
+  return {
+    body: Boolean(parsed.getElementById("doc-data")),
+    slots: parsed.querySelectorAll("[data-marimo-slot]").length,
+    hosts: parsed.querySelectorAll("[data-marimo-host]").length,
+    live: parsed.querySelectorAll("[data-marimo-live]").length,
+    notices: parsed.querySelectorAll("[data-marimo-notice]").length,
+  };
+});
+check("an exported copy carries the body, not the session",
+  exported.body && exported.slots > 8 && exported.hosts === 0 && exported.live === 0,
+  `body=${exported.body} slots=${exported.slots} hosts=${exported.hosts} notices=${exported.notices}`);
 
 /* ---- the editor's own promise, in a draft: undo keeps the notebook result ---- */
 if (doc.mode === "edit") {

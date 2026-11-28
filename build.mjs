@@ -1661,31 +1661,43 @@ function buildEditor(html, manifest) {
   return withPluginCatalog(out, manifest);
 }
 
-function buildViewer(html, manifest) {
-  /* The shipped viewer is the generic reader, not a copy of a document that has comments:
-     it declares the capability `off` and drops the module, exactly as it drops the editor.
-     A viewer *copy* of a commented document declares `read` (decision 4: markers show, no
-     annotation) and carries the bundle, because that copy has something to show. */
-  const capabilities = {comments: "off", edit: "off"};
-  const view = new Set(
+/**
+ * A **read-only flavour**: the assets one mode needs, all of them inline.
+ *
+ * The viewer is the generic reader; a comment page is the same construction with the
+ * capability that makes annotation possible and `mode: "comment"` in the settings. Both keep
+ * every asset they declare, because a read-only page cannot fetch: the editor carries the
+ * doc-bar as `online` (a CDN copy at the tag), and a copy that *needs* it would fail its hash
+ * check the moment the working tree moves ahead of the release.
+ */
+function buildReadOnly(html, manifest, {mode = "view", capabilities = {comments: "off", edit: "off"}} = {}) {
+  const kept = new Set(
     manifest.assets
-      .filter((asset) => inMode(asset, "view") && allows(asset, capabilities))
+      .filter((asset) => inMode(asset, mode) && allows(asset, capabilities))
       .map((asset) => asset.id),
   );
   /* Both halves are declared, and neither is inherited:
-       kept     -> `inline`, because the copy carries it (the viewer bar is `online` here
-                   for an editor, and this copy must not fetch what it already has);
+       kept     -> `inline`, because the copy carries it (the bar is `online` in an editor,
+                   and this copy must not fetch what it already has);
        stripped -> `absent`, the author's word for "this left the file" (invariant 19).
      It used to inherit the source's `inline` for what it stripped, so `dist/viewer.html`
      claimed 238.6 KB of bytes it does not carry — a fiction every size-by-mode reading
      then repeated (lab/014). `url` + `integrity` stay on the entry, so the declaration
      says where the bytes are as well as that they are not here. */
-  const modes = Object.fromEntries(manifest.assets.map((asset) => [asset.id, view.has(asset.id) ? "inline" : "absent"]));
-  let out = withDocSettings(withDocManifest(html, docManifest(manifest, modes)), docSettings(manifest, {mode: "view", toolbar: true, capabilities}));
+  const modes = Object.fromEntries(manifest.assets.map((asset) => [asset.id, kept.has(asset.id) ? "inline" : "absent"]));
+  let out = withDocSettings(withDocManifest(html, docManifest(manifest, modes)), docSettings(manifest, {mode, toolbar: true, capabilities}));
   for (const asset of manifest.assets) {
-    if (!view.has(asset.id)) out = withoutAsset(out, asset.id);
+    if (!kept.has(asset.id)) out = withoutAsset(out, asset.id);
   }
   return withPluginCatalog(out, manifest);
+}
+
+function buildViewer(html, manifest) {
+  /* The shipped viewer is the generic reader, not a copy of a document that has comments:
+     it declares the capability `off` and drops the module, exactly as it drops the editor.
+     A viewer *copy* of a commented document declares `read` (decision 4: markers show, no
+     annotation) and carries the bundle, because that copy has something to show. */
+  return buildReadOnly(html, manifest, {mode: "view", capabilities: {comments: "off", edit: "off"}});
 }
 
 /* --------------------------------------------------------- the view template
@@ -1713,12 +1725,9 @@ function buildViewTemplate(html, manifest, mode = "view") {
   } else if (mode === "edit") {
     out = buildEditor(html, manifest);
   } else if (mode === "comment") {
-    const authored = manifest.settings || {};
-    out = withDocSettings(buildEditor(html, manifest), docSettings(manifest, {
-      mode: "comment",
-      toolbar: true,
-      capabilities: {...(authored.capabilities || {}), comments: authored.capabilities?.comments ?? "write"},
-    }));
+    /* A review needs the bar, the comment bundle and no editor — the same construction as
+       the viewer, with the capability that makes annotation possible. */
+    out = buildReadOnly(html, manifest, {mode: "comment", capabilities: {comments: "write", edit: "off"}});
   } else {
     throw new Error(`build: unknown view mode "${mode}" (view, edit, comment)`);
   }

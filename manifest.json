@@ -131,8 +131,8 @@
       "order": 92,
       "tag": "script",
       "file": "src/doc-bar.js",
-      "bytes": 11978,
-      "sha384": "sha384-OJww1PdK+aDZk93WXcIos+jzm/FhFX63FzouXrahXUb3IxnPQeE+M25HLeNot5pr",
+      "bytes": 12295,
+      "sha384": "sha384-XSd1tcaB/kkgYJSsn8UJHibkr9N5+a6VbJsBrUwZiU73/f9U8dWesgX2QmXDUj6y",
       "mode": "online",
       "requiredBy": [
         "view",
@@ -684,8 +684,8 @@
       "order": 90,
       "tag": "script",
       "file": "src/toolbar.js",
-      "bytes": 93742,
-      "sha384": "sha384-QEvOeN+Wd/Mjf10LcUtMJjN6vIdEMkjblr3rD7RucXVdlgGGUexKLhs8P99zsaCu",
+      "bytes": 94365,
+      "sha384": "sha384-1thMxwDKN8ceZcsCiuy6zbB/SNroznZyTt6abFbUsFlVDaMwlEh+nueMd5q8mNio",
       "mode": "inline",
       "requiredBy": [
         "edit"
