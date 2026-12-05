@@ -608,9 +608,31 @@ export function createFigures(deps = {}) {
     return entry;
   }
 
-  function defaultCaption(entry) {
-    const base = (entry.name || "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
-    return base || (entry.kind === "image" ? "Image" : "Figure");
+  /* ---- captions ------------------------------------------------------
+     A caption is *optional*, and absent is the default: an image arrives as an image,
+     with no invented caption strip to delete. `#figure-tools` carries one switch, so
+     the author turns a caption on per figure rather than the importer guessing.
+
+     The switch is reversible. `data-caption="off"` hides a caption without losing its
+     text, because a toggle that discarded what it toggled would be a delete wearing a
+     toggle's clothes. An *empty* caption is not a caption, though: there is nothing to
+     keep, so switching one off removes it (and `prepareClone()` drops one left empty,
+     so a saved file never carries a caption bar with no caption in it). */
+  function captionOf(figure) {
+    if (!figure) return null;
+    for (const child of figure.children) if (child.localName === "figcaption") return child;
+    return null;
+  }
+
+  function captionShown(figure) {
+    return Boolean(captionOf(figure)) && figure.getAttribute("data-caption") !== "off";
+  }
+
+  function makeCaption(text) {
+    const caption = document.createElement("figcaption");
+    caption.setAttribute("contenteditable", "true");
+    if (text) caption.textContent = text;
+    return caption;
   }
 
   /** The container a figure mounts into, created on demand.
@@ -631,7 +653,7 @@ export function createFigures(deps = {}) {
     return frame;
   }
 
-  function createFigure(entry) {
+  function createFigure(entry, {caption: captionText = null} = {}) {
     const figure = document.createElement("figure");
     figure.className = "figure";
     figure.dataset.figureId = entry.id;
@@ -660,11 +682,9 @@ export function createFigures(deps = {}) {
     }
 
     ensureFrame(figure);
-    const caption = document.createElement("figcaption");
-    caption.setAttribute("contenteditable", "true");
-    caption.textContent = defaultCaption(entry);
-
-    figure.append(caption);
+    /* Only a caption the caller *supplied* becomes one — a plugin's insert contribution
+       states its own caption; everything else starts bare. */
+    if (captionText) figure.append(makeCaption(captionText));
     return figure;
   }
 
@@ -865,7 +885,12 @@ export function createFigures(deps = {}) {
     if (entry.kind === "image") {
       const img = new Image();
       img.decoding = "async";
-      img.alt = (figure.querySelector("figcaption")?.textContent || entry.name || "").trim();
+      /* The caption describes the image *when it is shown*; a switched-off caption is
+         not a description the reader has, so the source's name stands in. */
+      const shownCaption = captionShown(figure)
+        ? (captionOf(figure).textContent || "").trim()
+        : "";
+      img.alt = shownCaption || entry.name || "";
       img.src = entry.src;
       frame.append(img);
     } else if (entry.kind === "html") {
@@ -1255,6 +1280,8 @@ export function createFigures(deps = {}) {
       const h = figure.dataset.h;
       toolsH.textContent = h === "auto" ? "auto" : `${Math.round((parseFloat(h) || 0.72) * 100)}%`;
     }
+    const captionButton = tools.querySelector("[data-figure-caption]");
+    if (captionButton) captionButton.setAttribute("aria-pressed", String(captionShown(figure)));
   }
 
   function select(figure) {
@@ -1303,6 +1330,59 @@ export function createFigures(deps = {}) {
     const height = kind === "media" && entry && entry.media === "audio" ? "auto" : defaults.h;
     setDimension(figure, "w", defaults.w);
     setDimension(figure, "h", height);
+  }
+
+  /* The caption switch. `focus` is what makes the button usable: the new caption is
+     empty, so the caret has to land in it or the author has to click twice. */
+  function showCaption(figure, {focus = false} = {}) {
+    if (!figure) return null;
+    let caption = captionOf(figure);
+    if (!caption) {
+      caption = makeCaption("");
+      figure.append(caption);
+    }
+    figure.removeAttribute("data-caption");
+    if (focus) {
+      caption.focus();
+      const range = document.createRange();
+      range.selectNodeContents(caption);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    afterCaptionChange(figure);
+    return caption;
+  }
+
+  function hideCaption(figure) {
+    if (!figure) return;
+    const caption = captionOf(figure);
+    if (!caption) return;
+    if (caption.textContent.trim()) {
+      figure.setAttribute("data-caption", "off");
+    } else {
+      caption.remove();
+      figure.removeAttribute("data-caption");
+    }
+    afterCaptionChange(figure);
+  }
+
+  function toggleCaption(figure) {
+    if (!figure) return false;
+    if (captionShown(figure)) {
+      hideCaption(figure);
+      return false;
+    }
+    showCaption(figure, {focus: true});
+    return true;
+  }
+
+  function afterCaptionChange(figure) {
+    if (selected === figure) positionTools(figure);
+    editor()?.history.record();
+    status()?.markDirty();
+    pagination.schedule();
   }
 
   function remove(figure) {
@@ -1370,7 +1450,7 @@ export function createFigures(deps = {}) {
     }
     store.figures[entry.id] = entry;
     syncStore();
-    const figure = createFigure(entry);
+    const figure = createFigure(entry, {caption: caption || null});
     /* Before the insertion, so the first history entry already holds the final geometry. */
     if (width != null || height != null) {
       const w = dimensionOf(width, DEFAULT_SIZE.html.w);
@@ -1405,6 +1485,14 @@ export function createFigures(deps = {}) {
       figure.removeAttribute("data-plugin-state");
       /* Derived from the store entry, so the file never carries it. */
       figure.removeAttribute("data-trusted");
+      /* A caption left empty (or left switched on and never typed into) is not content:
+         the placeholder is an invitation, not a caption. Dropping it here means a saved
+         file carries no empty caption bar and an export cannot report one as lost. */
+      const caption = captionOf(figure);
+      if (caption && !caption.textContent.trim()) {
+        caption.remove();
+        figure.removeAttribute("data-caption");
+      }
     });
     const out = {version: VERSION, figures: {}};
     const add = (id) => {
@@ -1577,6 +1665,10 @@ export function createFigures(deps = {}) {
           resetSize(selected);
           return;
         }
+        if (button.hasAttribute("data-figure-caption")) {
+          toggleCaption(selected);
+          return;
+        }
         const dimButton = button.closest("[data-figure-dim]");
         if (dimButton) {
           const dim = dimButton.dataset.figureDim;
@@ -1611,7 +1703,8 @@ export function createFigures(deps = {}) {
   const api = {
     init, pick, insertFiles, scan, mount, unmount, unmountAll, pause, resume,
     suspendObserver, resumeObserver, snapshot, captureAll, pluginUsage, insertHTML,
-    setScale, setDimension, resetSize, remove, select, prepareClone, storeJSON, storeBytes, savedStoreBytes,
+    setScale, setDimension, resetSize, toggleCaption,
+    remove, select, prepareClone, storeJSON, storeBytes, savedStoreBytes,
     get store() {return store;},
     get selected() {return selected;},
   };

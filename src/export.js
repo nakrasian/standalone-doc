@@ -117,16 +117,35 @@ export function createExport(deps = {}) {
 
   function buildStatic(captures, {media = "data-uri", paginate = false} = {}) {
     const clone = document.documentElement.cloneNode(true);
-    const figures = [...clone.querySelectorAll("#content figure.figure")];
+    /* Named for the nodes, not the module: the alt-text fallback reads the *live*
+       store, because the clone's `#figure-store` is still text at this point. */
+    const figuresIn = [...clone.querySelectorAll("#content figure.figure")];
     const byId = new Map(captures.map((c) => [c.id, c]));
 
-    figures.forEach((figure, i) => {
+    figuresIn.forEach((figure, i) => {
       const capture = captures[i] || byId.get(figure.dataset.figureId) || null;
       const frame = figure.querySelector(".figure-frame");
-      const caption = (figure.querySelector("figcaption")?.textContent || "").trim();
+      const captionEl = figure.querySelector("figcaption");
+      /* A caption is optional, and a switched-off or empty one is not what a reader sees.
+         Drop it from the copy: a hidden `<figcaption>` is visible to pandoc's reader, so
+         leaving it in would export the caption the author switched off. */
+      const caption = captionEl && figure.getAttribute("data-caption") !== "off"
+        ? (captionEl.textContent || "").trim()
+        : "";
+      if (!caption) {
+        captionEl?.remove();
+        figure.removeAttribute("data-caption");
+      }
       const captured = Boolean(capture && capture.ok && capture.dataUrl);
       const img = document.createElement("img");
-      img.alt = caption;
+      const entry = figures?.store?.figures?.[figure.dataset.figureId];
+      /* The caption is the alt text when there is one. Without one, the source's own
+         name is the only description the figure has (and an empty `alt` would tell a
+         screen reader the image is decorative). */
+      const label = entry && entry.name
+        ? entry.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim()
+        : "";
+      img.alt = caption || label;
       img.src = captured
         ? (media === "files" ? figureFile(i, capture.dataUrl) : capture.dataUrl)
         : placeholder(caption);

@@ -21,8 +21,8 @@
       "order": 10,
       "tag": "style",
       "file": "src/page-styles.css",
-      "bytes": 17582,
-      "sha384": "sha384-xELoTdsJEnRc94khzXFvrRTOaWJUirXEN3UZSDVX+/RdNNctXkYQjBLv1P2YOpFA",
+      "bytes": 17826,
+      "sha384": "sha384-32Qj07+ZMNlcndcQlBa75In0b01nhP7UgPMCSKKt/osXoCgJq4mmf8HNZKue9NB2",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -188,8 +188,8 @@
       "order": 13,
       "tag": "div",
       "file": "src/figure-tools.html",
-      "bytes": 780,
-      "sha384": "sha384-xXH43LRhsiCM68qNAOv+bvJnHC0+CCvZwJ58SG+edmAqCCP77AFRN3vuphIuaHs7",
+      "bytes": 889,
+      "sha384": "sha384-+pp+8ktCog6hsrpilQn2YbHKcNfcqH8wk7aXn4F+4oBFR+Db9DWcvgRpyYowdu7u",
       "mode": "inline",
       "requiredBy": [
         "edit"
@@ -563,8 +563,8 @@
       "order": 80,
       "tag": "script",
       "file": "src/figures.js",
-      "bytes": 65453,
-      "sha384": "sha384-puhJL/IIuCiy0nVjFAtPuN26YYa3PYt2gtvjOHPvzvkI/um9UN2zy8faQA20mw7E",
+      "bytes": 69067,
+      "sha384": "sha384-CBlWZH/bSlDL4PyAph9T+WIlQ+Fu9hgykdu5SnfdqQbw4reHShksw2O5lOWsegXE",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -598,6 +598,7 @@
         "setScale",
         "setDimension",
         "resetSize",
+        "toggleCaption",
         "remove",
         "select",
         "prepareClone",
@@ -760,8 +761,8 @@
       "order": 100,
       "tag": "script",
       "file": "src/export.js",
-      "bytes": 46210,
-      "sha384": "sha384-DmrHzC/BJW7KYW4ShJPKqLYHsM3PmkNOVogxmSekRGnbJjfu/yY/LC5nh7hy/Hwq",
+      "bytes": 47293,
+      "sha384": "sha384-1QTxOOP7093WkVY0WLvQIOQgAPve1JFK+0i8CnAbS0jGs8QKKIPiSQ5WMGgBj4Z6",
       "mode": "inline",
       "requiredBy": [
         "edit"

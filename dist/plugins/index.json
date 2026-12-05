@@ -86,9 +86,9 @@
       "entry": "pandoc-export",
       "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/plugins/pandoc-export.json",
       "bytes": 4429,
-      "sha384": "sha384-iUOfKNrO9+Bi8jliDQCIPfDM8eWtcawY5l1TJkeXexM5ISu4zxw2SzpkwajCkN/a",
+      "sha384": "sha384-ZpZilWxAjTgfDvLMjHyaPCT9PXq9Pyk19w7MAiSB5+ih0NXVPG2I9xyR56jdm3Y5",
       "assets": 8,
-      "assetBytes": 87201484,
+      "assetBytes": 87201787,
       "about": "Word, typeset PDF, Typst and Markdown, converted in the tab by pandoc.wasm. The engine itself is fetched on the first export; nothing is uploaded.",
       "minRuntime": "v0.1.0",
       "versions": [
@@ -100,14 +100,14 @@
           "entry": "pandoc-export",
           "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/plugins/pandoc-export.json",
           "bytes": 4429,
-          "sha384": "sha384-iUOfKNrO9+Bi8jliDQCIPfDM8eWtcawY5l1TJkeXexM5ISu4zxw2SzpkwajCkN/a",
+          "sha384": "sha384-ZpZilWxAjTgfDvLMjHyaPCT9PXq9Pyk19w7MAiSB5+ih0NXVPG2I9xyR56jdm3Y5",
           "assets": 8,
-          "assetBytes": 87201484,
+          "assetBytes": 87201787,
           "about": "Word, typeset PDF, Typst and Markdown, converted in the tab by pandoc.wasm. The engine itself is fetched on the first export; nothing is uploaded.",
           "minRuntime": "v0.1.0"
         }
       ]
     }
   },
-  "revision": "sha384-VVBDP8OdIOd4+trtzSV8NWiNWMuV5/3yOiQoqtOwwb/auMNhg155E7YjeSLQ+/rp"
+  "revision": "sha384-JLvMBQC0P6u9ooefTjw3Po5CuaTiSz8winFK9Xp6D05zz5yXnUMLl/gmTPYDQXE6"
 }

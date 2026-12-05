@@ -19,9 +19,9 @@
       "requiredBy": [
         "*"
       ],
-      "bytes": 12751,
+      "bytes": 13054,
       "url": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/plugins/pandoc-export/sd-export.lua",
-      "integrity": "sha384-EOfVTHNJNbxCfxAVGt4xHryV+PG5gqitOeTJXXYLP7UuTuUjtmOeBf2wyp+uevIx"
+      "integrity": "sha384-aiYH95tiUsexrs5LuBFYFT0rmq7YGcLRPyJTpkkOPdebNP0E4mk5apvmpFRLc2lg"
     },
     {
       "id": "sd-template-typ",

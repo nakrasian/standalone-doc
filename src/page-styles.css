@@ -431,6 +431,11 @@ figure.figure figcaption:focus {
   background: #fffdf3;
 }
 
+/* Switched off, not deleted: the text stays in the file so the toggle is reversible. */
+figure.figure[data-caption="off"] figcaption {
+  display: none;
+}
+
 figure.figure[data-missing] .figure-frame::after {
   content: "Figure source is missing from #figure-store";
   position: absolute;
@@ -482,6 +487,11 @@ figure.figure[data-missing] .figure-frame::after {
 
 #figure-tools button:hover {
   background: #eef1f6;
+}
+
+#figure-tools button[aria-pressed="true"] {
+  background: #e7eefc;
+  color: #1c4fd6;
 }
 
 #figure-tools .figure-dim {

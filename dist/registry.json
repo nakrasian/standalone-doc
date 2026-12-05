@@ -51,9 +51,9 @@
       "entry": "pandoc-export",
       "manifest": "plugins/pandoc-export.json",
       "bytes": 4429,
-      "sha384": "sha384-iUOfKNrO9+Bi8jliDQCIPfDM8eWtcawY5l1TJkeXexM5ISu4zxw2SzpkwajCkN/a",
+      "sha384": "sha384-ZpZilWxAjTgfDvLMjHyaPCT9PXq9Pyk19w7MAiSB5+ih0NXVPG2I9xyR56jdm3Y5",
       "assets": 8,
-      "assetBytes": 87201484,
+      "assetBytes": 87201787,
       "about": "Word, typeset PDF, Typst and Markdown, converted in the tab by pandoc.wasm. The engine itself is fetched on the first export; nothing is uploaded."
     }
   }
