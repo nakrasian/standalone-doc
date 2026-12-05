@@ -1,17 +1,17 @@
 {
   "source": {
-    "bytes": 872851
+    "bytes": 916983
   },
   "assets": [
     {
       "id": "toolbar",
       "kind": "js",
-      "bytes": 101326
+      "bytes": 102375
     },
     {
       "id": "editor",
       "kind": "js",
-      "bytes": 81881
+      "bytes": 86678
     },
     {
       "id": "pagination",
@@ -21,17 +21,17 @@
     {
       "id": "figures",
       "kind": "js",
-      "bytes": 74909
+      "bytes": 77536
+    },
+    {
+      "id": "plugins",
+      "kind": "js",
+      "bytes": 70834
     },
     {
       "id": "registry",
       "kind": "js",
       "bytes": 67594
-    },
-    {
-      "id": "plugins",
-      "kind": "js",
-      "bytes": 66045
     },
     {
       "id": "comments",
@@ -59,14 +59,19 @@
       "bytes": 26507
     },
     {
+      "id": "page-styles",
+      "kind": "css",
+      "bytes": 26158
+    },
+    {
       "id": "autosave",
       "kind": "js",
       "bytes": 23950
     },
     {
-      "id": "page-styles",
-      "kind": "css",
-      "bytes": 20241
+      "id": "hosts",
+      "kind": "js",
+      "bytes": 20080
     },
     {
       "id": "toolbar-markup",
@@ -81,7 +86,12 @@
     {
       "id": "doc-bar",
       "kind": "js",
-      "bytes": 13191
+      "bytes": 13536
+    },
+    {
+      "id": "session",
+      "kind": "js",
+      "bytes": 10975
     },
     {
       "id": "doc-bar-styles",
@@ -92,11 +102,6 @@
       "id": "selection",
       "kind": "js",
       "bytes": 7904
-    },
-    {
-      "id": "session",
-      "kind": "js",
-      "bytes": 7709
     },
     {
       "id": "comment-styles",
@@ -160,9 +165,9 @@
     }
   ],
   "flavors": {
-    "index.html": 872851,
-    "asset-bodies": 852057,
-    "markup-and-runtime": 20794,
-    "dist/slim.html": 118609
+    "index.html": 916983,
+    "asset-bodies": 894927,
+    "markup-and-runtime": 22056,
+    "dist/slim.html": 119761
   }
 }

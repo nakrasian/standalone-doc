@@ -20,7 +20,7 @@
         "*"
       ],
       "bytes": 14725,
-      "url": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/plugins/marimo/marimo.js",
+      "url": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.15.0/dist/cdn/plugins/marimo/marimo.js",
       "integrity": "sha384-jIkkvyB1yHJwUcOtINJaoxo7qql6eOd5rfPTeKbhqpBbMpI1gX37N3wIZd1C/sUr",
       "factory": "createMarimo"
     }

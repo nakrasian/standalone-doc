@@ -24,9 +24,9 @@
       "api": 2,
       "island": "sealed",
       "entry": "citations",
-      "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/plugins/citations.json",
+      "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.15.0/dist/plugins/citations.json",
       "bytes": 1107,
-      "sha384": "sha384-vAyv43onTP2EEFbRymeVnRa/byVuK4XeY/i49UeFJM5lNPpAp39H8/0qMnZCWU7P",
+      "sha384": "sha384-FnmdFpG2/QxAyhUjK9a9cziwhZQwzQ5pwX+Tv3bYWc/NWpaqDgcXP368hSQffHEK",
       "assets": 1,
       "assetBytes": 77404,
       "about": "Inline citations and a bibliography: type @@ to pick a reference, import BibTeX or CSL-JSON, or read a Zotero library. Only cited entries are written into the document, and a document without the plugin still reads correctly.",
@@ -38,9 +38,9 @@
           "api": 2,
           "island": "sealed",
           "entry": "citations",
-          "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/plugins/citations.json",
+          "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.15.0/dist/plugins/citations.json",
           "bytes": 1107,
-          "sha384": "sha384-vAyv43onTP2EEFbRymeVnRa/byVuK4XeY/i49UeFJM5lNPpAp39H8/0qMnZCWU7P",
+          "sha384": "sha384-FnmdFpG2/QxAyhUjK9a9cziwhZQwzQ5pwX+Tv3bYWc/NWpaqDgcXP368hSQffHEK",
           "assets": 1,
           "assetBytes": 77404,
           "about": "Inline citations and a bibliography: type @@ to pick a reference, import BibTeX or CSL-JSON, or read a Zotero library. Only cited entries are written into the document, and a document without the plugin still reads correctly.",
@@ -84,13 +84,13 @@
       "api": 5,
       "island": "sealed",
       "entry": "marimo",
-      "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/plugins/marimo.json",
+      "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.15.0/dist/plugins/marimo.json",
       "bytes": 1191,
-      "sha384": "sha384-sBUtyqJEHwof2yR/FExn/R2KMTbLBf5XL25Wkj1ZeCK+OOu88Oa4Zxfv5pd/FA2y",
+      "sha384": "sha384-ycMqKRhsJSXBw362xifdqPI0zzG+/zfMY2RlEw+8NfnKpCykKQavUhVkxrKbpGmn",
       "assets": 1,
       "assetBytes": 14725,
       "about": "Place, reorder and remove the notebook results a Studio view parks in its hidden library. Available results and value: slots live in Insert → Notebook results; the panel reports state and removes placed blocks.",
-      "minRuntime": null,
+      "minRuntime": "v0.15.0",
       "versions": [
         {
           "label": "Notebook hosts",
@@ -98,13 +98,13 @@
           "api": 5,
           "island": "sealed",
           "entry": "marimo",
-          "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/plugins/marimo.json",
+          "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.15.0/dist/plugins/marimo.json",
           "bytes": 1191,
-          "sha384": "sha384-sBUtyqJEHwof2yR/FExn/R2KMTbLBf5XL25Wkj1ZeCK+OOu88Oa4Zxfv5pd/FA2y",
+          "sha384": "sha384-ycMqKRhsJSXBw362xifdqPI0zzG+/zfMY2RlEw+8NfnKpCykKQavUhVkxrKbpGmn",
           "assets": 1,
           "assetBytes": 14725,
           "about": "Place, reorder and remove the notebook results a Studio view parks in its hidden library. Available results and value: slots live in Insert → Notebook results; the panel reports state and removes placed blocks.",
-          "minRuntime": null
+          "minRuntime": "v0.15.0"
         }
       ]
     },
@@ -114,9 +114,9 @@
       "api": 1,
       "island": "sealed",
       "entry": "pandoc-export",
-      "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/plugins/pandoc-export.json",
+      "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.15.0/dist/plugins/pandoc-export.json",
       "bytes": 4429,
-      "sha384": "sha384-mnItm1J1EveFW2pCyCiQ8PC2Q3Oj+2YoQMTQx0u7RucNA02XpXnsYZOufl74sZ9r",
+      "sha384": "sha384-K/oHGfjXlV2EyWXNZ8wxWNzkhO2wXZxu4cjUWkuW0M5BdU7zwqVwQc3hkVLruJMA",
       "assets": 8,
       "assetBytes": 87201787,
       "about": "Word, typeset PDF, Typst and Markdown, converted in the tab by pandoc.wasm. The engine itself is fetched on the first export; nothing is uploaded.",
@@ -128,9 +128,9 @@
           "api": 1,
           "island": "sealed",
           "entry": "pandoc-export",
-          "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/plugins/pandoc-export.json",
+          "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.15.0/dist/plugins/pandoc-export.json",
           "bytes": 4429,
-          "sha384": "sha384-mnItm1J1EveFW2pCyCiQ8PC2Q3Oj+2YoQMTQx0u7RucNA02XpXnsYZOufl74sZ9r",
+          "sha384": "sha384-K/oHGfjXlV2EyWXNZ8wxWNzkhO2wXZxu4cjUWkuW0M5BdU7zwqVwQc3hkVLruJMA",
           "assets": 8,
           "assetBytes": 87201787,
           "about": "Word, typeset PDF, Typst and Markdown, converted in the tab by pandoc.wasm. The engine itself is fetched on the first export; nothing is uploaded.",
@@ -139,5 +139,5 @@
       ]
     }
   },
-  "revision": "sha384-j+fMrpsDKSROEM+gc1csCaLQNAdjmWoLxlC+OyA8OvCUqUESsNkef0sTFkEJmg+0"
+  "revision": "sha384-a0NQC5h26U5XpA0C9FSsA3rolmyrlWZyeIp6fEtbzKV3P8v72ArJgWXdCV9ScF4D"
 }
