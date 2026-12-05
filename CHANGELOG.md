@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — notebook results as document blocks
+## v0.15.0 — 2026-12-05
 
 A document can now place live marimo notebook results beside its own prose, paginated and
 styled by this runtime, and saved as the authored element rather than as a session's output.
