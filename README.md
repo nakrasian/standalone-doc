@@ -51,6 +51,15 @@ which is usually the last release.
 not a tag: a local or branch base must never be committed, because every fetch from it
 would promise bytes no server keeps.
 
+### Publishing a release
+
+`node build.mjs release x.y.z` does the mechanical half — both version facts, every derived
+artefact, the size baseline, the gate — and prints the rest, which stays human: tag, push,
+purge, verify, the catalog's date, and moving the **library's template pin**. That last one is
+the step without which the shelf keeps creating documents from the previous release, and no
+script in either repository does it for you. The whole sequence, what each gate proves, and the
+observed `@main` cache lag that makes a fresh release hard to spot, is `docs/RELEASING.md`.
+
 ### Finding a newer release
 
 A saved document runs the release it was saved with and never changes under its reader. To
@@ -242,6 +251,7 @@ dist/runtime.json   releases a document may re-pin to; one manifest per tag in d
 test/unit/          node:test suites
 test/browser/       playwright suites (chromium, webkit, firefox)
 docs/PLUGINS.md     the plugin contract: host API, contributions, islands, pinning
+docs/RELEASING.md   publishing a release, and the three places it has to be adopted
 docs/MANIFEST.md    the three JSON blocks in a document: every field, authored vs derived
 docs/EDITING-MODEL.md  what a block is, how paste becomes blocks, how pages break
 plugins.json        curated single-module catalog, published as dist/registry.json
