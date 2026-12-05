@@ -1,6 +1,6 @@
 {
   "source": {
-    "bytes": 867341
+    "bytes": 872851
   },
   "assets": [
     {
@@ -21,7 +21,7 @@
     {
       "id": "figures",
       "kind": "js",
-      "bytes": 70947
+      "bytes": 74909
     },
     {
       "id": "registry",
@@ -41,7 +41,7 @@
     {
       "id": "export",
       "kind": "js",
-      "bytes": 48157
+      "bytes": 49316
     },
     {
       "id": "toolbar-styles",
@@ -66,7 +66,7 @@
     {
       "id": "page-styles",
       "kind": "css",
-      "bytes": 19965
+      "bytes": 20241
     },
     {
       "id": "toolbar-markup",
@@ -151,7 +151,7 @@
     {
       "id": "figure-tools",
       "kind": "html",
-      "bytes": 835
+      "bytes": 948
     },
     {
       "id": "bootstrap",
@@ -160,8 +160,8 @@
     }
   ],
   "flavors": {
-    "index.html": 867341,
-    "asset-bodies": 846547,
+    "index.html": 872851,
+    "asset-bodies": 852057,
     "markup-and-runtime": 20794,
     "dist/slim.html": 118609
   }
