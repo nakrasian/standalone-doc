@@ -368,3 +368,95 @@ test("a block with a capture says what it is when nothing is running", async ({p
   expect(state.imageVisible).toBe(true);
   expect(state.hostsInSlot).toBe(1);
 });
+
+test("a catalogued result can be placed, moved and returned", async ({page}) => {
+  /* The hidden library is a catalog: hosts no block claims stay parked and live. Placing
+     one is a DOM move, reordering keeps the same node, and removing the block parks it
+     again — the three authoring gestures a view provider's panel needs. */
+  await boot(page);
+  await loadDoc(page, {slotKey: "cell:a", hostName: "a", paragraphs: 10});
+  await page.evaluate(() => {
+    const library = document.getElementById("marimo-library");
+    library.insertAdjacentHTML("beforeend", '<marimo-cell name="b"></marimo-cell>');
+    globalThis.__b = library.querySelector('marimo-cell[name="b"]');
+  });
+  await page.waitForFunction(() => document.querySelector("#marimo-library marimo-cell[name='b']")?.dataset.state === "ready", null, {timeout: 10_000});
+
+  const available = await page.evaluate(() => globalThis.StandaloneDoc.modules.hosts.available().map((row) => row.key));
+  expect(available).toContain("cell:b");
+  expect(available).not.toContain("cell:a");
+  /* The authored library is every host, including the one no block claims. */
+  const markup = await page.evaluate(() => globalThis.StandaloneDoc.use("hosts").libraryMarkup());
+  expect(markup).toContain('<marimo-cell name="b"></marimo-cell>');
+  expect(markup).toContain('<marimo-cell name="a"></marimo-cell>');
+  expect(markup).not.toMatch(/data-marimo/);
+
+  await page.evaluate(() => {
+    const editor = globalThis.StandaloneDoc.modules.editor;
+    const hosts = globalThis.StandaloneDoc.modules.hosts;
+    const slot = document.createElement("div");
+    slot.setAttribute("data-marimo-slot", "cell:b");
+    editor.insertBlock(slot);
+    hosts.scan();
+  });
+  await page.waitForFunction(() => document.querySelector('[data-marimo-slot="cell:b"]')?.getAttribute("data-marimo-state") === "live", null, {timeout: 10_000});
+  const placed = await page.evaluate(() => ({
+    same: document.querySelector('[data-marimo-slot="cell:b"] [data-marimo-host]') === globalThis.__b,
+    slots: document.querySelectorAll("[data-marimo-slot]").length,
+  }));
+  expect(placed.same).toBe(true);
+  expect(placed.slots).toBe(2);
+
+  const moved = await page.evaluate(() => {
+    const editor = globalThis.StandaloneDoc.modules.editor;
+    const slot = document.querySelector('[data-marimo-slot="cell:b"]');
+    const previous = slot.previousElementSibling;
+    editor.moveBlock(slot, -1);
+    return {
+      moved: slot.previousElementSibling !== previous,
+      same: slot.querySelector("[data-marimo-host]") === globalThis.__b,
+    };
+  });
+  expect(moved.moved).toBe(true);
+  expect(moved.same).toBe(true);
+
+  const removed = await page.evaluate(() => {
+    const editor = globalThis.StandaloneDoc.modules.editor;
+    const hosts = globalThis.StandaloneDoc.modules.hosts;
+    editor.removeBlock(document.querySelector('[data-marimo-slot="cell:b"]'));
+    return {
+      gone: !document.querySelector('[data-marimo-slot="cell:b"]'),
+      parked: document.querySelector("#marimo-library marimo-cell[name='b']") === globalThis.__b,
+      available: hosts.available().map((row) => row.key),
+    };
+  });
+  expect(removed.gone).toBe(true);
+  expect(removed.parked).toBe(true);
+  expect(removed.available).toContain("cell:b");
+});
+
+test("a save cleans a parked catalog host too", async ({page}) => {
+  /* A catalog host is never claimed, so it was never moved into `#content` and has no
+     placeholder: the build's site id, the session's state and the rendered output are all
+     still on it. A full-document save must leave the authored empty host. */
+  await boot(page);
+  await loadDoc(page);
+  await settle(page);
+  const saved = await page.evaluate(() => {
+    document.getElementById("marimo-library").insertAdjacentHTML(
+      "beforeend",
+      '<marimo-cell name="extra" data-state="ready" data-marimo-studio-site="site-1"><div>rendered</div></marimo-cell>',
+    );
+    const session = globalThis.StandaloneDoc.modules.session;
+    const clone = session.strip(document.documentElement.cloneNode(true));
+    const host = [...clone.querySelectorAll("#marimo-library marimo-cell")].find((node) => node.getAttribute("name") === "extra");
+    return {
+      html: host?.outerHTML ?? null,
+      text: host?.textContent ?? null,
+      problems: session.problems(new DOMParser().parseFromString(clone.outerHTML, "text/html")),
+    };
+  });
+  expect(saved.html).toBe('<marimo-cell name="extra"></marimo-cell>');
+  expect(saved.text).toBe("");
+  expect(saved.problems).toEqual([]);
+});

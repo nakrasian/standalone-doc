@@ -1,15 +1,23 @@
 /* doc-edit.js — the document *body*'s writer.
  *
- * A view provider assembles this page from `doc.json`, so the page is an artifact: the body
+ * A view provider assembles this page from `body.html`, so the page is an artifact: the body
  * is the source. This module owns the body in every flavour.
  *
- *   reader (`view`)      a bar with "Edit prose" → "Save doc.json"
+ *   reader (`view`)      a bar with "Edit prose" → "Save body.html"
  *   draft (`edit`)       no bar of its own: the editor's Save reaches the `body` capability
  *   review (`comment`)   the same, from the review bar
  *
- * The page carries the body in `#doc-data`, which is what a save rewrites and what an
- * exported copy keeps — so a copy of the document is never a dead end: it can be
- * re-assembled, or saved, from the file alone.
+ * The body **is the page's `#content`** — the same bytes the provider inserted at build time.
+ * It is not projected into a second model, so everything the editor can author survives a
+ * round trip: prose, headings, lists, tables, links, figures, and a notebook result as its
+ * slot. There is one serializer, and it is the document's own: `session.strip()` (what the
+ * session built: sheets, page geometry, a resolved host, a notice, a toast) plus
+ * `figures.prepareClone()` (a figure's authored shell, without the frame). Nothing here
+ * re-implements either rule.
+ *
+ * The page carries the body in `#doc-data`, which is what a save compares against and what an
+ * exported copy keeps — so a copy of the document is never a dead end: it can be re-assembled,
+ * or saved, from the file alone.
  *
  * A notebook result is never editable: `src/hosts.js` keeps `contenteditable="false"` on a
  * slot, because a keystroke inside a widget would be overwritten by the next update.
@@ -21,10 +29,10 @@ if (doc.documentElement.dataset.docData === "on" || doc.getElementById("doc-data
 
 function start() {
   const content = doc.getElementById("content");
-  const registry = globalThis.StandaloneDoc || null;
+  const registryOf = () => globalThis.StandaloneDoc || null;
   /* The editor's own "saved" indicator, if this flavour has one: a body save is a save, and
      leaving the dirty dot on would say otherwise. */
-  const status = () => registry?.modules?.status || null;
+  const status = () => registryOf()?.modules?.status || null;
 
   let original = readBody();
   let editing = false;
@@ -39,7 +47,7 @@ function start() {
      copy while the click writes the body is the kind of lie that costs an afternoon. */
   for (const button of doc.querySelectorAll("#doc-bar [data-save]")) {
     button.textContent = "Save body";
-    button.title = "Save the document body (doc.json)";
+    button.title = "Save the document body (body.html)";
   }
 
   function buildBar() {
@@ -48,7 +56,7 @@ function start() {
     element.setAttribute("data-doc-edit-bar", "");
     element.innerHTML = `
       <button type="button" data-doc-edit-toggle>Edit prose</button>
-      <button type="button" data-doc-edit-save hidden>Save doc.json</button>
+      <button type="button" data-doc-edit-save hidden>Save body.html</button>
       <output id="doc-edit-status" role="status"></output>
     `;
     element.style.cssText = "position:fixed;inset:auto 0 0 0;display:flex;gap:.5rem;align-items:center;"
@@ -78,11 +86,11 @@ function start() {
   function setEditing(next) {
     editing = next;
     doc.documentElement.dataset.docEditing = editing ? "on" : "off";
-    content.setAttribute("contenteditable", editing ? "true" : "false");
+    content?.setAttribute("contenteditable", editing ? "true" : "false");
     if (toggle) toggle.textContent = editing ? "Done" : "Edit prose";
     if (saveButton) saveButton.hidden = !editing;
     if (editing) {
-      content.focus();
+      content?.focus();
       say("Editing prose — the results stay live");
     } else {
       say("");
@@ -96,38 +104,80 @@ function start() {
       statusLine.textContent = message;
       return;
     }
-    if (message && typeof registry?.toast === "function") registry.toast(message, tone);
-    if (message) console.info("doc.json:", message);
+    if (message && typeof registryOf()?.toast === "function") registryOf().toast(message, tone);
+    if (message) console.info("body.html:", message);
+  }
+
+  /* ---- the one serializer -------------------------------------------------
+   * The body is `#content`. The file's rules for "this node is the session's" are
+   * `session.strip()`'s; a figure's authored shell is `figures.prepareClone()`'s. Called
+   * lazily, because this module is a build input that may run before boot finishes.
+   *
+   * One block per line: the provider writes `body.html` that way, and the planner reads
+   * `#content.children`, so the whitespace between blocks is a diff's, not the document's.
+   */
+  function serialize() {
+    const modules = registryOf()?.modules;
+    const session = modules?.session;
+    if (!session?.strip) {
+      throw new Error("this page has no session module, so it cannot serialize its body");
+    }
+    const clone = doc.documentElement.cloneNode(true);
+    session.strip(clone);
+    modules?.figures?.prepareClone?.(clone);
+    /* A standalone copy inlines a capture as a data URL to stay one file. The authored
+       body carries its path, so a save restores it rather than baking the base64 in. */
+    for (const image of clone.querySelectorAll("[data-doc-src]")) {
+      image.setAttribute("src", image.getAttribute("data-doc-src"));
+      image.removeAttribute("data-doc-src");
+    }
+    const restored = clone.querySelector("#content");
+    if (!restored) return "";
+    const blocks = [...restored.children].map((node) => node.outerHTML);
+    return blocks.join("\n") + (blocks.length ? "\n" : "");
   }
 
   async function write() {
-    const body = { ...original, blocks: serialize(content) };
-    const text = JSON.stringify(body, null, 2) + "\n";
+    let html;
+    try {
+      html = serialize();
+    } catch (error) {
+      say(`Could not serialize the body: ${error && error.message ? error.message : error}`, "error");
+      return;
+    }
+    /* A page served by a host may carry a write endpoint (the demo's proxy does). It is
+       the same save, addressed to the view's source rather than to a file picker: the
+       page is an artifact, so the body is what is written either way. */
+    const endpoint = readBody()?.save;
+    if (endpoint && endpoint.url) {
+      await post(endpoint, html);
+      return;
+    }
     try {
       const handle = await picker();
       if (!handle) {
-        download(text);
-        say("Downloaded doc.json — replace the view's file with it");
+        download(html);
+        say("Downloaded body.html — replace the view's file with it");
         return;
       }
       const writable = await handle.createWritable();
-      await writable.write(text);
+      await writable.write(html);
       await writable.close();
-      original = body;
+      original = { ...original, content: html };
       /* Remembering the handle is a convenience, and a browser may refuse to store one (or
          to clone it). It must never be able to fail a save that already happened. */
       keep(handle).catch(() => {});
       /* The document is saved, and the editor's own indicator should say so rather than
          keeping a dirty dot for a page nobody can write. */
-      status()?.save?.(text.length);
-      say("Saved doc.json — checking what the server serves…");
-      verify(text);
+      status()?.save?.(html.length);
+      say("Saved body.html — checking what the server serves…");
+      verify(html);
     } catch (error) {
       /* `SecurityError: Sandboxed document` is the framed Studio view: a cross-origin frame
          may not open a file picker. Say which mode would work rather than failing quietly. */
       if (error && error.name === "SecurityError") {
-        download(text);
-        say("This frame blocks the file picker — downloaded doc.json instead "
+        download(html);
+        say("This frame blocks the file picker — downloaded body.html instead "
           + "(MARIMO_STUDIO_TRUSTED_SERVER_RUNTIME=1 makes the page top-level)", "warn");
         return;
       }
@@ -136,11 +186,41 @@ function start() {
     }
   }
 
+  /** POST the body to the view's own endpoint; reload when the server says it rebuilt. */
+  async function post(endpoint, html) {
+    say("Saving body.html…");
+    let response;
+    try {
+      response = await fetch(endpoint.url, {
+        method: endpoint.method || "POST",
+        headers: {"content-type": "text/html; charset=utf-8"},
+        body: html,
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+    } catch (error) {
+      say(`Could not save: ${error && error.message ? error.message : error}`, "error");
+      return;
+    }
+    let result = {};
+    try { result = await response.json(); } catch { /* a server with no JSON is still a save */ }
+    if (!response.ok || result.ok === false) {
+      say(`Could not save: ${result.error || `HTTP ${response.status}`}`, "error");
+      return;
+    }
+    original = { ...original, content: html };
+    status()?.save?.(html.length);
+    say(result.message || "Saved body.html");
+    /* The server knows whether the build has caught up. Reloading here is what makes
+       "save → see the change" one gesture; a read-only host can leave it to the reader. */
+    if (result.reload) setTimeout(() => location.reload(), 350);
+  }
+
   /* A receipt, not a promise: ask the server for this page and compare the body it serves
      with the one just written. The two ways this goes wrong are both silent to an author —
      the picker wrote a copy somewhere else, or the build has not caught up — and both look
      like "my edit vanished on reload". */
-  async function verify(text) {
+  async function verify(html) {
     let served = null;
     try {
       /* `location.pathname` is the *view*; the page's `<base href>` points at the build
@@ -151,78 +231,33 @@ function start() {
       served = null;
     }
     if (served == null) {
-      say("Saved doc.json — reload to pick up the rebuild");
+      say("Saved body.html — reload to pick up the rebuild");
       return;
     }
     const match = /<script id="doc-data" type="application\/json">([\s\S]*?)<\/script>/.exec(served);
     if (!match) {
-      say("Saved doc.json — the served page carries no body to compare; reload to see");
+      say("Saved body.html — the served page carries no body to compare; reload to see");
       return;
     }
-    const blocks = (json) => {
-      try { return JSON.parse(json).blocks || []; } catch { return []; }
-    };
-    const mine = blocks(text);
-    const theirs = blocks(match[1]);
-    const same = mine.length === theirs.length
-      && mine.every((block, index) => (block.text ?? block.slot) === (theirs[index]?.text ?? theirs[index]?.slot));
+    let theirs = "";
+    try { theirs = JSON.parse(match[1]).content || ""; } catch { theirs = ""; }
+    const same = normalize(theirs) === normalize(html);
     say(same
       ? "Saved — the served page already has this body. Reload to read it."
-      : "Saved, but the served page still has the OLD body — save over the view's doc.json, not a copy.",
+      : "Saved, but the served page still has the OLD body — save over the view's body.html, not a copy.",
       same ? "ok" : "warn");
   }
 
-  /* ---- the page ⇄ doc.json ---- */
+  const normalize = (value) => String(value ?? "").replace(/\r\n/g, "\n").trim();
 
-  /* A pure function of the DOM, exposed so a test can assert the round trip without a file
-     system. Host blocks keep whatever the original body said about them (`snapshot`, and any
-     field a later version adds), matched by slot key. */
-  function serialize(root) {
-    const known = new Map((original.blocks || [])
-      .filter((block) => block && block.type === "host")
-      .map((block) => [block.slot, block]));
-    const blocks = [];
-    for (const node of root.children) {
-      const tag = node.localName;
-      if (node.hasAttribute("data-marimo-slot")) {
-        const slot = node.getAttribute("data-marimo-slot");
-        blocks.push({ ...(known.get(slot) || {}), type: "host", slot });
-        continue;
-      }
-      if (tag === "blockquote") {
-        blocks.push({ type: "quote", text: textOf(node.querySelector("p") || node) });
-        continue;
-      }
-      if (tag === "p") {
-        blocks.push({ type: "prose", text: textOf(node) });
-        continue;
-      }
-      if (/^h[1-6]$/.test(tag)) {
-        blocks.push({ type: "heading", level: Number(tag.slice(1)), text: textOf(node) });
-        continue;
-      }
-    }
-    return blocks;
-  }
+  /* ---- the page ⇄ body.html ---- */
 
-  /* The text of a block, with an inline slot back in its authored form. `[data-frag]` spans
-     are the pager's own wrapper and read through; nothing else is a text block. */
-  function textOf(node) {
-    let text = "";
-    for (const child of node.childNodes) {
-      if (child.nodeType === Node.TEXT_NODE) { text += child.nodeValue; continue; }
-      if (child.nodeType !== Node.ELEMENT_NODE) continue;
-      if (child.hasAttribute("data-marimo-slot")) {
-        text += `{{${child.getAttribute("data-marimo-slot")}}}`;
-        continue;
-      }
-      if (child.hasAttribute("data-frag") || child.hasAttribute("data-page-start")) {
-        text += textOf(child);
-        continue;
-      }
-      text += child.textContent || "";
+  function readBody() {
+    try {
+      return JSON.parse(doc.getElementById("doc-data")?.textContent || "{}");
+    } catch {
+      return {};
     }
-    return text.replace(/[ \t]+\n/g, "\n").trim();
   }
 
   /* ---- the file ---- */
@@ -235,16 +270,16 @@ function start() {
       if (permission === "granted") return saved;
     }
     return globalThis.showSaveFilePicker({
-      suggestedName: "doc.json",
-      types: [{ description: "Document body", accept: { "application/json": [".json"] } }],
+      suggestedName: "body.html",
+      types: [{ description: "Document body", accept: { "text/html": [".html"] } }],
     });
   }
 
   function download(text) {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const url = URL.createObjectURL(new Blob([text], { type: "text/html" }));
     const anchor = doc.createElement("a");
     anchor.href = url;
-    anchor.download = "doc.json";
+    anchor.download = "body.html";
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -252,18 +287,26 @@ function start() {
   function openDb() {
     return new Promise((resolve) => {
       if (!globalThis.indexedDB) return resolve(null);
-      const request = indexedDB.open("doc-edit", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("handles");
+      const request = indexedDB.open("doc-edit", 2);
+      request.onupgradeneeded = (event) => {
+        /* v1 stored the handle for a `doc.json`; v2 is the same handle keyed by the view
+           path, and the old store is kept so a remembered pick still works. */
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains("handles")) db.createObjectStore("handles");
+        if (!db.objectStoreNames.contains("bodies")) db.createObjectStore("bodies");
+      };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => resolve(null);
     });
   }
 
+  const store = (db) => (db.objectStoreNames.contains("bodies") ? "bodies" : "handles");
+
   async function remember() {
     const db = await openDb();
     if (!db) return null;
     return new Promise((resolve) => {
-      const request = db.transaction("handles", "readonly").objectStore("handles").get(location.pathname);
+      const request = db.transaction(store(db), "readonly").objectStore(store(db)).get(location.pathname);
       request.onsuccess = () => resolve(request.result || null);
       request.onerror = () => resolve(null);
     });
@@ -273,34 +316,26 @@ function start() {
     const db = await openDb();
     if (!db) return;
     try {
-      db.transaction("handles", "readwrite").objectStore("handles").put(handle, location.pathname);
+      db.transaction(store(db), "readwrite").objectStore(store(db)).put(handle, location.pathname);
     } catch {
       /* Not a storeable handle: the picker will ask next time, which is the same as new. */
     }
   }
 
-  function readBody() {
-    try {
-      return JSON.parse(doc.getElementById("doc-data")?.textContent || "{}");
-    } catch {
-      return {};
-    }
-  }
-
   const api = {
-    serialize: () => serialize(content),
+    serialize,
     body: readBody,
     write,
     setEditing,
-    textOf,
     get editing() { return editing; },
   };
   globalThis.DocEdit = api;
 
   /* The save seam. `toolbar.save()` and the review bar ask for this capability first: a page
      whose body is the source saves the body, and a document that declares none is unchanged. */
+  const registry = registryOf();
   if (registry && typeof registry.provide === "function") {
-    registry.provide("body", {save: write, serialize: api.serialize, body: readBody});
+    registry.provide("body", { save: write, serialize, body: readBody });
   }
 }
 

@@ -7,7 +7,7 @@
 # ///
 """The demo notebook: a quarterly review a document places, cell by cell.
 
-Every cell exists to be *shown* by `doc.json` beside it, and between them they cover the
+Every cell exists to be *shown* by `body.html` beside it, and between them they cover the
 kinds of thing a report actually needs:
 
     period_control    a text input          → <marimo-cell name="period_control">
@@ -19,7 +19,19 @@ kinds of thing a report actually needs:
     table             mo.ui.table           → <marimo-cell name="table">
     verdict           a mo.callout          → <marimo-cell name="verdict">
     method            a mo.accordion        → <marimo-cell name="method">
+    gap_stats         a row of vs-target    → <marimo-cell name="gap_stats">   (catalog only)
+    raw_orders        a table of the source → <marimo-cell name="raw_orders">  (catalog only)
+    pulse             a counter button      → <marimo-cell name="pulse">       (catalog only)
+    pulse_count       the button's value    → <marimo-cell name="pulse_count"> (catalog only)
+    feedback          a form (note/urgent)  → <marimo-cell name="feedback">    (catalog only)
+    feedback_summary  the submitted values  → <marimo-cell name="feedback_summary">
+    region_filter     a multiselect         → <marimo-cell name="region_filter">
+    filtered_orders   a table of the choice → <marimo-cell name="filtered_orders">
     summary.orders    two scalars, inline   → {{value:summary.orders}} · {{value:summary.share}}
+
+The catalog-only cells are deliberately absent from `body.html`: `sync` parks them in the
+hidden catalog, and **Insert → Notebook results** places them without a rebuild. They are
+the interactive lab: a button, a form, a multiselect and their downstream results.
 
 No dependencies beyond marimo, so `npm run demo:marimo` starts in seconds.
 """
@@ -169,6 +181,128 @@ def method(mo):
     )
     method
     return (method,)
+
+
+@app.cell
+def gap_stats(mo, counts, target):
+    """A second figure the document can place: every region measured against the target.
+
+    It is deliberately **not** in `body.html`: the demo's catalog has it parked, and the
+    plugin's "Available in the library" list is how an author adds it.
+    """
+    gap_stats = mo.hstack(
+        [
+            mo.stat(
+                value=f"{value - target.value:+,}",
+                label=f"{name} vs target",
+            )
+            for name, value in counts.items()
+        ],
+        widths="equal",
+        gap=1,
+    )
+    gap_stats
+    return (gap_stats,)
+
+
+@app.cell
+def raw_orders(mo, counts, quarter):
+    """The source numbers as a table — a figure with no place in the authored body yet."""
+    raw_orders = mo.ui.table(
+        [{"Region": name, "Orders": value} for name, value in counts.items()],
+        selection=None,
+        pagination=False,
+        label=f"Raw orders · {quarter}",
+    )
+    raw_orders
+    return (raw_orders,)
+
+
+@app.cell
+def pulse(mo):
+    """A button is a cell too: each click increments its value."""
+    pulse = mo.ui.button(
+        label="Pulse",
+        value=0,
+        on_click=lambda value: value + 1,
+    )
+    pulse
+    return (pulse,)
+
+
+@app.cell
+def pulse_count(mo, pulse):
+    """A UIElement's value is read in a *different* cell, never its creator."""
+    pulse_count = mo.md(f"**{pulse.value}** pulse{'s' if pulse.value != 1 else ''}")
+    pulse_count
+    return (pulse_count,)
+
+
+@app.cell
+def feedback(mo):
+    """A form sends its values only on submit — the interactive half of the demo."""
+    feedback = (
+        mo.md(
+            """
+            **Leave a note.** {note}
+
+            {urgent}
+            """
+        )
+        .batch(
+            note=mo.ui.text_area(label="Note", placeholder="What did you change?"),
+            urgent=mo.ui.checkbox(label="Needs attention"),
+        )
+        .form(submit_button_label="Add note", clear_on_submit=True)
+    )
+    feedback
+    return (feedback,)
+
+
+@app.cell
+def feedback_summary(mo, feedback):
+    value = feedback.value
+    if not value:
+        feedback_summary = mo.md("_No note submitted yet._")
+    else:
+        feedback_summary = mo.callout(
+            mo.md(
+                f"**Note:** {value.get('note') or '—'}  \n"
+                f"**Needs attention:** {'yes' if value.get('urgent') else 'no'}"
+            ),
+            kind="warn" if value.get("urgent") else "info",
+        )
+    feedback_summary
+    return (feedback_summary,)
+
+
+@app.cell
+def region_filter(mo, counts):
+    """A multiselect that filters the table below it."""
+    region_filter = mo.ui.multiselect(
+        options=list(counts),
+        value=list(counts),
+        label="Regions to include",
+    )
+    region_filter
+    return (region_filter,)
+
+
+@app.cell
+def filtered_orders(mo, counts, region_filter):
+    selected = [name for name in counts if name in (region_filter.value or [])]
+    total = sum(counts[name] for name in selected) or 1
+    filtered_orders = mo.ui.table(
+        [
+            {"Region": name, "Orders": counts[name], "Share": f"{counts[name] / total:.0%}"}
+            for name in selected
+        ],
+        selection=None,
+        pagination=False,
+        label="Filtered orders",
+    )
+    filtered_orders
+    return (filtered_orders,)
 
 
 @app.cell

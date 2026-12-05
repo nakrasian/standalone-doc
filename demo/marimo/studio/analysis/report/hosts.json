@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "notebook": "analysis.py",
+  "notebook": "demo/marimo/analysis.py",
   "cells": [
     {
       "name": null,
@@ -129,9 +129,100 @@
       "shows": true
     },
     {
-      "name": "summary",
+      "name": "gap_stats",
       "runtime_id": "emfo",
       "index": 11,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "gap_stats"
+      ],
+      "shows": true
+    },
+    {
+      "name": "raw_orders",
+      "runtime_id": "Hstk",
+      "index": 12,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "raw_orders"
+      ],
+      "shows": true
+    },
+    {
+      "name": "pulse",
+      "runtime_id": "nWHF",
+      "index": 13,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "pulse"
+      ],
+      "shows": true
+    },
+    {
+      "name": "pulse_count",
+      "runtime_id": "iLit",
+      "index": 14,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "pulse_count"
+      ],
+      "shows": true
+    },
+    {
+      "name": "feedback",
+      "runtime_id": "ZHCJ",
+      "index": 15,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "feedback"
+      ],
+      "shows": true
+    },
+    {
+      "name": "feedback_summary",
+      "runtime_id": "ROlb",
+      "index": 16,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "feedback_summary",
+        "value"
+      ],
+      "shows": true
+    },
+    {
+      "name": "region_filter",
+      "runtime_id": "qnkX",
+      "index": 17,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "region_filter"
+      ],
+      "shows": true
+    },
+    {
+      "name": "filtered_orders",
+      "runtime_id": "TqIu",
+      "index": 18,
+      "kind": "code",
+      "disabled": false,
+      "defines": [
+        "filtered_orders",
+        "selected",
+        "total"
+      ],
+      "shows": true
+    },
+    {
+      "name": "summary",
+      "runtime_id": "Vxnm",
+      "index": 19,
       "kind": "code",
       "disabled": false,
       "defines": [
@@ -146,19 +237,30 @@
     "bars",
     "chart",
     "counts",
+    "feedback",
+    "feedback_summary",
+    "filtered_orders",
+    "gap_stats",
     "headline",
     "method",
     "mo",
     "peak",
     "period",
+    "pulse",
+    "pulse_count",
     "quarter",
     "quarter_total",
+    "raw_orders",
     "region",
+    "region_filter",
     "region_orders",
+    "selected",
     "share",
     "summary",
     "table",
     "target",
+    "total",
+    "value",
     "verdict"
   ]
 }

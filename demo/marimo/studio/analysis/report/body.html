@@ -1,0 +1,29 @@
+<h1>Regional orders</h1>
+<p>A quarterly review, written as a document and computed by a notebook. Every figure on these pages is a live result: change the period, the region or the target and the headline, the stats, the chart, the table, the verdict and the sentence you are reading all move together — they are views of one session, not copies of a number.</p>
+<p>The prose is authored here, in the page's own content: what you read is what the page saves. The results are named, not embedded: a block says cell:region_control or output:chart, and the page asks the notebook for that result when a reader opens it. This quarter's total is <span data-marimo-slot="value:summary.orders"></span> orders across four regions, of which this region is <span data-marimo-slot="value:summary.share_label"></span>.</p>
+<h2>The review period</h2>
+<p>A text input, as a block. Results are the notebook's, so even the period label is a cell: type over it and the headline follows, because the headline reads the same value.</p>
+<div data-marimo-slot="cell:period_control"><img data-marimo-snapshot="" src="assets/cell-period_control.png" alt=""></div>
+<h2>Choose a region and a target</h2>
+<p>Two controls from the same session, in two blocks of the same page. The dropdown picks the region the review is about; the slider sets the number the region is measured against. Neither is a widget this document owns — both were moved out of the parked library into their blocks once, on load.</p>
+<div data-marimo-slot="cell:region_control"><img data-marimo-snapshot="" src="assets/cell-region_control.png" alt=""></div>
+<div data-marimo-slot="cell:target_control"><img data-marimo-snapshot="" src="assets/cell-target_control.png" alt=""></div>
+<h2>At a glance</h2>
+<p>A row of `mo.stat` panels, then a rendered heading. A cell host receives the cell the way marimo renders it, so a stack of statistics arrives as a stack: the document places the block, and the notebook decides what is in it.</p>
+<div data-marimo-slot="cell:kpis"><img data-marimo-snapshot="" src="assets/cell-kpis.png" alt=""></div>
+<div data-marimo-slot="cell:headline"><img data-marimo-snapshot="" src="assets/cell-headline.png" alt=""></div>
+<h2>Orders by region</h2>
+<div data-marimo-slot="output:chart"><img data-marimo-snapshot="" src="assets/output-chart.png" alt=""></div>
+<p>An output host takes one value out of a cell instead of the whole cell, which is how the chart appears without the paragraph computed beside it in the notebook. Its bars are drawn from the same dictionary the table reads, so the two cannot disagree.</p>
+<h2>The numbers</h2>
+<p>marimo's own table, sortable and searchable. It is the largest thing on the page and the best argument for a block whose height nobody knows in advance: the planner measures it when it resolves and re-cuts the pages afterwards.</p>
+<div data-marimo-slot="cell:table"><img data-marimo-snapshot="" src="assets/cell-table.png" alt=""></div>
+<h2>Against the target</h2>
+<p>A callout whose kind is computed: success over the target, a warning under it. Move the slider above the region's orders and this block changes colour without the document being touched.</p>
+<div data-marimo-slot="cell:verdict"><img data-marimo-snapshot="" src="assets/cell-verdict.png" alt=""></div>
+<h2>How this page works</h2>
+<p>An accordion, for the questions a reader asks once. Collapsed content is still a resolved result, so it is measured as it stands — open all of it and the page re-plans.</p>
+<div data-marimo-slot="cell:method"><img data-marimo-snapshot="" src="assets/cell-method.png" alt=""></div>
+<h2>Editing this document</h2>
+<p>Press Edit prose at the bottom of the page, change a sentence, and press Save body.html. The save writes the content this page was built from — prose and order, not the notebook — and the provider rebuilds on the next request, so a reload shows what you typed. Notebook results are not editable: the caret cannot enter a cell, and a keystroke that did would be overwritten by the next update anyway.</p>
+<p>That split is the whole design. The notebook owns computation and the document owns reading; a result can be renamed, removed or recomputed without touching a paragraph, and a paragraph can be rewritten without touching the notebook. What neither can do is invent the other: adding a result means a host in library.html and a rebuild, because a host the page creates itself has no identity in the notebook's session.</p>

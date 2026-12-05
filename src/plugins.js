@@ -27,7 +27,7 @@ export function createPlugins(deps = {}) {
      adds a *block* (a figure, through the store), `inline` inserts at the caret inside a
      paragraph and owns no store. A citation is the case that made the difference visible —
      it belongs where the author is typing, not in a modal. */
-  const UI_KINDS = ["insert", "inline", "export", "panel", "command"];
+  const UI_KINDS = ["insert", "inline", "menu", "export", "panel", "command"];
 
   const wiring = new Map(); /* plugin id -> disposals for the DOM we rendered */
   const dialogs = new Map(); /* "<plugin>:<panel>" -> the open dialog, if any */
@@ -55,6 +55,80 @@ export function createPlugins(deps = {}) {
     button.dataset[attribute] = value;
     button.textContent = label;
     return button;
+  }
+
+  /**
+   * A plugin menu is a submenu whose items are asked for when it opens.
+   *
+   * A static declaration cannot name a result the notebook has but the page has not placed;
+   * the list is a live question (`instance.menu[id]()`), answered by the plugin from the
+   * capabilities it has. The host owns the box and the positioning, the plugin owns the rows.
+   */
+  function fillMenu(panel, id, menuId, instance) {
+    panel.replaceChildren();
+    let model = null;
+    try {
+      const provider = instance && instance.menu && instance.menu[menuId];
+      model = typeof provider === "function" ? provider() : provider;
+    } catch (error) {
+      panel.append(element("div", "menu-label", `Could not list results: ${(error && error.message) || error}`));
+      return;
+    }
+    const items = (model && model.items) || [];
+    if (!items.length) {
+      panel.append(element("div", "menu-label", "Nothing available"));
+      return;
+    }
+    for (const row of items) {
+      if (row.type === "sep") {
+        panel.append(element("div", "menu-sep"));
+        continue;
+      }
+      if (row.type === "label") {
+        panel.append(element("div", "menu-label", row.label || ""));
+        continue;
+      }
+      const button = element("button", null, row.label || row.id);
+      button.type = "button";
+      button.setAttribute("data-menu-item", "");
+      button.dataset.pluginMenuRun = "1";
+      button.dataset.pluginId = id;
+      button.dataset.pluginMenu = menuId;
+      button.dataset.pluginChoice = row.id;
+      if (row.disabled) button.disabled = true;
+      panel.append(button);
+    }
+    panel.dataset.pluginMenu = `${id}:${menuId}`;
+  }
+
+  function menuSubmenu(id, item, instance) {
+    const sub = document.createElement("div");
+    sub.className = "menu-sub";
+    sub.setAttribute("data-submenu", "");
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.setAttribute("data-menu-item", "");
+    trigger.setAttribute("data-submenu-trigger", "");
+    trigger.setAttribute("aria-haspopup", "menu");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.textContent = item.label || item.id;
+    const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    chevron.setAttribute("class", "i sm");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#i-chev");
+    chevron.append(use);
+    trigger.append(" ", chevron);
+    const panel = document.createElement("div");
+    panel.className = "menu";
+    panel.setAttribute("data-menu-panel", "");
+    panel.hidden = true;
+    sub.append(trigger, panel);
+    const fill = () => fillMenu(panel, id, item.id, instance);
+    /* Fill before the toolbar positions the panel; `click` runs before its document
+       listener, and `pointerenter` makes the first open feel immediate. */
+    trigger.addEventListener("pointerenter", fill);
+    trigger.addEventListener("click", fill);
+    return sub;
   }
 
   /* ---------------------------------------------------------------- rendering */
@@ -97,6 +171,23 @@ export function createPlugins(deps = {}) {
         for (const item of items) {
           host.append(menuButton(item.label || item.id, attribute, `${id}:${item.id}`));
         }
+        host.hidden = false;
+        disposals.push(() => {
+          host.replaceChildren();
+          host.hidden = true;
+        });
+      }
+    }
+
+    /* A live menu: rows are asked for when the submenu opens, because which results are
+       available is a fact about the open page, not about the manifest. */
+    const menus = contributes.menu || [];
+    if (menus.length) {
+      for (const host of document.querySelectorAll("[data-plugin-inserts]")) {
+        const separator = document.createElement("div");
+        separator.className = "menu-sep";
+        host.append(separator);
+        for (const item of menus) host.append(menuSubmenu(id, item, instance));
         host.hidden = false;
         disposals.push(() => {
           host.replaceChildren();
@@ -240,6 +331,18 @@ export function createPlugins(deps = {}) {
       await handler();
     } catch (error) {
       refuse(id, `command "${commandId}" failed: ${(error && error.message) || error}`);
+    }
+  }
+
+  async function runMenu(id, menuId, choice) {
+    const instance = registry.instance(id);
+    const provider = instance && instance.menu && instance.menu[menuId];
+    if (!provider) return refuse(id, `does not implement menu "${menuId}"`);
+    try {
+      const model = typeof provider === "function" ? provider() : provider;
+      await model?.select?.(choice);
+    } catch (error) {
+      refuse(id, `menu "${menuId}" failed: ${(error && error.message) || error}`);
     }
   }
 
@@ -1301,6 +1404,11 @@ export function createPlugins(deps = {}) {
     if (commandButton) {
       const [id, itemId] = commandButton.dataset.pluginCommand.split(":");
       runCommand(id, itemId);
+      return;
+    }
+    const menuChoice = event.target.closest("[data-plugin-menu-run]");
+    if (menuChoice) {
+      runMenu(menuChoice.dataset.pluginId, menuChoice.dataset.pluginMenu, menuChoice.dataset.pluginChoice);
     }
   });
 

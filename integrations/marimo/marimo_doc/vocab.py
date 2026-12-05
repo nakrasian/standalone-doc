@@ -55,6 +55,33 @@ def cell_names(vocabulary: dict) -> list[str]:
     return [cell["name"] for cell in vocabulary.get("cells", []) if cell.get("name")]
 
 
+def showable_cells(vocabulary: dict) -> list[str]:
+    """Named code cells a reader can see — the rows of the hidden catalog.
+
+    A markdown cell is prose, a disabled cell never runs, and a cell that shows nothing
+    has no host to offer. Everything else can be placed in a document, whether or not the
+    body names it today.
+    """
+    return [
+        cell["name"]
+        for cell in vocabulary.get("cells", [])
+        if cell.get("name")
+        and cell.get("kind") == "code"
+        and cell.get("shows")
+        and not cell.get("disabled")
+    ]
+
+
+def catalog_keys(vocabulary: dict) -> list[str]:
+    """The hidden library's full contents: one `cell:` host per showable cell.
+
+    Outputs and values are deliberately not catalogued: a cell host already carries the
+    whole rendering, and a `value:` host is an inline span rather than a block. A body may
+    still name them; `sync` unions the body's keys with this list.
+    """
+    return [f"cell:{name}" for name in showable_cells(vocabulary)]
+
+
 def unknown_slots(keys: list[str], vocabulary: dict) -> list[dict]:
     """Slots whose target the notebook does not define, with the nearest name for each."""
     names = cell_names(vocabulary)

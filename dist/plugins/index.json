@@ -80,30 +80,30 @@
     },
     "marimo": {
       "label": "Notebook hosts",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "api": 4,
       "island": "sealed",
       "entry": "marimo",
       "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/plugins/marimo.json",
-      "bytes": 1157,
-      "sha384": "sha384-dDGE4+Bo9gq/cvRDMhyIKjoO6f9UgnSyHVLpRFwXjGfw4Kgh+FsuFbIbP/yg6wb+",
+      "bytes": 1191,
+      "sha384": "sha384-nFzlVrbS4bedrGDY+ZzecHBHVb5LBrqMkLYr5kiqU24cQYPd92ZogGW8RzALSWvS",
       "assets": 1,
-      "assetBytes": 5862,
-      "about": "Inspect the notebook results a Studio view places: one row per block, its host key, what the session says about it, and the diagnostic the next build would report. Repository of the document's own library, not of the notebook: adding a result is a rebuild, never a page action.",
+      "assetBytes": 14725,
+      "about": "Place, reorder and remove the notebook results a Studio view parks in its hidden library. Available results and value: slots live in Insert → Notebook results; the panel reports state and removes placed blocks.",
       "minRuntime": null,
       "versions": [
         {
           "label": "Notebook hosts",
-          "version": "0.1.0",
+          "version": "0.3.0",
           "api": 4,
           "island": "sealed",
           "entry": "marimo",
           "manifest": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/plugins/marimo.json",
-          "bytes": 1157,
-          "sha384": "sha384-dDGE4+Bo9gq/cvRDMhyIKjoO6f9UgnSyHVLpRFwXjGfw4Kgh+FsuFbIbP/yg6wb+",
+          "bytes": 1191,
+          "sha384": "sha384-nFzlVrbS4bedrGDY+ZzecHBHVb5LBrqMkLYr5kiqU24cQYPd92ZogGW8RzALSWvS",
           "assets": 1,
-          "assetBytes": 5862,
-          "about": "Inspect the notebook results a Studio view places: one row per block, its host key, what the session says about it, and the diagnostic the next build would report. Repository of the document's own library, not of the notebook: adding a result is a rebuild, never a page action.",
+          "assetBytes": 14725,
+          "about": "Place, reorder and remove the notebook results a Studio view parks in its hidden library. Available results and value: slots live in Insert → Notebook results; the panel reports state and removes placed blocks.",
           "minRuntime": null
         }
       ]
@@ -139,5 +139,5 @@
       ]
     }
   },
-  "revision": "sha384-9Q0u4mdH07GdhyT8hBVJB0s8Gk1KRhBJH5UJnKKcZn8riP++2wuXAnztLgYruh+2"
+  "revision": "sha384-xOhQi9l6w+9/oyrZYLDmw9xbD0Wx7eiFip/dydIpJQNL4TNOxv6HxHffaiM294LK"
 }

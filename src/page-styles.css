@@ -405,6 +405,21 @@ body {
   outline-offset: 2px;
 }
 
+/* A notebook result is a content unit too: selected by the figure tools, but removed
+   through the editor (the host returns to the library). */
+#content > [data-marimo-slot][data-selected],
+#content [data-marimo-slot][data-selected] {
+  outline: 2px solid #2f6fed;
+  outline-offset: 2px;
+}
+
+/* The frame is the selection target for a block result; the interior belongs to the
+   result. A hover frame makes that edge discoverable without capturing a click. */
+html[data-mode="edit"] #content > [data-marimo-slot]:hover {
+  outline: 1px dashed #b9c6dc;
+  outline-offset: 2px;
+}
+
 figure.figure .figure-frame {
   position: relative;
   width: 100%;
@@ -619,6 +634,11 @@ figure.figure[data-missing] .figure-frame::after {
   text-align: center;
   font-variant-numeric: tabular-nums;
   color: #5b626c;
+}
+
+#figure-tools[data-unit="host"] .figure-dim,
+#figure-tools[data-unit="host"] [data-figure-reset] {
+  display: none;
 }
 
 #figure-tools [data-figure-remove] {

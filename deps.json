@@ -266,6 +266,9 @@
         "blockAt",
         "blockAtCaret",
         "insertBlock",
+        "moveBlock",
+        "removeBlock",
+        "removeInline",
         "insertInline",
         "insertTable",
         "applyPage",
@@ -521,6 +524,7 @@
         "parkAll",
         "usage",
         "diagnostics",
+        "available",
         "libraryMarkup",
         "claims"
       ]

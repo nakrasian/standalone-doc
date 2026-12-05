@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "source": {
-    "bytes": 896778
+    "bytes": 911414
   },
   "assets": [
     {
       "id": "page-styles",
       "kind": "css",
-      "bytes": 25056
+      "bytes": 25823
     },
     {
       "id": "toolbar-styles",
@@ -72,7 +72,7 @@
     {
       "id": "session",
       "kind": "js",
-      "bytes": 9823
+      "bytes": 10975
     },
     {
       "id": "signals",
@@ -112,7 +112,7 @@
     {
       "id": "editor",
       "kind": "js",
-      "bytes": 83090
+      "bytes": 86678
     },
     {
       "id": "comments",
@@ -122,7 +122,7 @@
     {
       "id": "figures",
       "kind": "js",
-      "bytes": 70947
+      "bytes": 73574
     },
     {
       "id": "policy",
@@ -142,7 +142,7 @@
     {
       "id": "plugins",
       "kind": "js",
-      "bytes": 66045
+      "bytes": 70834
     },
     {
       "id": "export",
@@ -157,7 +157,7 @@
     {
       "id": "hosts",
       "kind": "js",
-      "bytes": 18368
+      "bytes": 20080
     },
     {
       "id": "bootstrap",
@@ -166,9 +166,9 @@
     }
   ],
   "flavors": {
-    "index.html": 896778,
-    "asset-bodies": 874723,
-    "markup-and-runtime": 22055,
-    "dist/slim.html": 119760
+    "index.html": 911414,
+    "asset-bodies": 889358,
+    "markup-and-runtime": 22056,
+    "dist/slim.html": 119761
   }
 }

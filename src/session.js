@@ -41,14 +41,29 @@ export function createSession(deps = {}) {
     clone.querySelectorAll("[data-marimo-slot]").forEach((slot) => {
       slot.removeAttribute("data-marimo-state");
       slot.removeAttribute("data-marimo-live");
+      /* The fallback is the session's reading of "this block has no answer": the authored
+         body carries the capture, not the verdict about it. */
+      slot.removeAttribute("data-marimo-fallback");
       /* The runtime keeps the caret out of a result with `contenteditable="false"`; the
          authored block says nothing about editing, and the next load sets it again. */
       slot.removeAttribute("contenteditable");
+      /* Selection is an editing affordance, like a figure's outline. */
+      slot.removeAttribute("data-selected");
     });
     clone.querySelectorAll("template[data-marimo-placeholder]").forEach((template) => {
       const authored = document.createDocumentFragment();
       authored.append(template.content.cloneNode(true));
       template.replaceWith(authored);
+    });
+    /* The library is a catalog, so it also holds hosts no block claimed. They were never
+       moved and therefore were never restored from a placeholder: strip the site id the
+       build stamped, the state the session wrote, and any rendered output. What is left is
+       the authored empty host `sync` would write. */
+    clone.querySelectorAll("#marimo-library marimo-cell, #marimo-library marimo-output, #marimo-library [mo-value]").forEach((host) => {
+      for (const attribute of [...host.attributes]) {
+        if (attribute.name.startsWith("data-")) host.removeAttribute(attribute.name);
+      }
+      host.replaceChildren();
     });
 
     /* Pagination never reaches the file. A fragment is a wrapper, not content: move its
@@ -141,6 +156,7 @@ export function createSession(deps = {}) {
     if (doc.querySelector("[data-marimo-host]")) found.push("a resolved notebook host leaked into the file");
     if (doc.querySelector("[data-marimo-studio-site]")) found.push("a Studio site id leaked into the file");
     if (doc.querySelector("[data-marimo-state], [data-marimo-live]")) found.push("a slot's condition leaked into the file");
+    if (doc.querySelector("[data-marimo-fallback]")) found.push("a slot's fallback verdict leaked into the file");
     if (doc.querySelector("[data-marimo-slot][contenteditable]")) found.push("a slot's editing guard leaked into the file");
     if (doc.querySelector("#comment-layer")) found.push("the comment layer leaked into the file");
     if (doc.querySelector("dialog[open]")) found.push("a dialog was saved open");

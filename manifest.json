@@ -21,8 +21,8 @@
       "order": 10,
       "tag": "style",
       "file": "src/page-styles.css",
-      "bytes": 22269,
-      "sha384": "sha384-rCJSaWRkgNqIRTW1VOccNGMqfWB2TjuHJluCZwwNUL9x1n3jkJoo4K8GjyDUXN8S",
+      "bytes": 22968,
+      "sha384": "sha384-A7oYT0nCRkkwibCE6+EFtVqr/HFLVSpNBIe7B20W/dr4SHD5hCs5Vus86pFlkMU3",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -255,8 +255,8 @@
       "order": 8,
       "tag": "script",
       "file": "src/session.js",
-      "bytes": 9101,
-      "sha384": "sha384-UwI4UtpKKkcHHRa8fa7cVoqh84EzXTjot4gJBA2quB9p/WdGMpc5EVXoi0nchAvy",
+      "bytes": 10189,
+      "sha384": "sha384-2OR9PiMtFyTfQMas7ef+YZ6xyMWamnfxf0I9wqwetH8SBwuwRJB26ZfUIgfULXOE",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -464,8 +464,8 @@
       "order": 70,
       "tag": "script",
       "file": "src/editor.js",
-      "bytes": 75743,
-      "sha384": "sha384-loXhHBueJXqpnGF6iDL999QVJA1l2lY9i5lpkVIYC3t6DqMnb3LUH6xZlj4vy4pl",
+      "bytes": 78995,
+      "sha384": "sha384-im5tsnl69MsrchYyXu3hJ4SDbVTa9xuJNBJw2T3AJvzCZau2TYNr8re4VP4/eZmp",
       "mode": "inline",
       "requiredBy": [
         "edit"
@@ -498,6 +498,9 @@
         "blockAt",
         "blockAtCaret",
         "insertBlock",
+        "moveBlock",
+        "removeBlock",
+        "removeInline",
         "insertInline",
         "insertTable",
         "applyPage",
@@ -566,8 +569,8 @@
       "order": 80,
       "tag": "script",
       "file": "src/figures.js",
-      "bytes": 65453,
-      "sha384": "sha384-puhJL/IIuCiy0nVjFAtPuN26YYa3PYt2gtvjOHPvzvkI/um9UN2zy8faQA20mw7E",
+      "bytes": 67892,
+      "sha384": "sha384-LP4pkayL9wvnqhWh9xAoqqyIkeSaQZKT0YR/oOX0l2XRqaODNxybkAHiFTAfMP7C",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -729,8 +732,8 @@
       "order": 95,
       "tag": "script",
       "file": "src/plugins.js",
-      "bytes": 61111,
-      "sha384": "sha384-x/pJgWLEGe7HfLNEsIVk44NdHOlfO52Yx0/dzQRfMUQf8/WcxVeSNRROXucOahxN",
+      "bytes": 65484,
+      "sha384": "sha384-r6hZj5ozwnzylMMZw5BtQIxT1yV+wJEMdEzIewRF90kXMmZkFwCK50wMzO+WBQrC",
       "mode": "inline",
       "requiredBy": [
         "edit"
@@ -812,8 +815,8 @@
       "order": 82,
       "tag": "script",
       "file": "src/hosts.js",
-      "bytes": 17440,
-      "sha384": "sha384-BQeSwD1SKpHjC4m3+H9F1MG9gpu0N9cffCE9YSRHP7HvzmEEDZ1G7RFUvAt4u4UN",
+      "bytes": 19064,
+      "sha384": "sha384-RArv0yE0WZssaViQUSf3qxOokZnRE1n2P5TyKdbbmehEsgZUUMjim3Y2aUwIQWUK",
       "mode": "inline",
       "requiredBy": [
         "*"
@@ -834,6 +837,7 @@
         "parkAll",
         "usage",
         "diagnostics",
+        "available",
         "libraryMarkup",
         "claims"
       ],

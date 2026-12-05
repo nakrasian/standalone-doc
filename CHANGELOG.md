@@ -6,6 +6,92 @@ A document can now place live marimo notebook results beside its own prose, pagi
 styled by this runtime, and saved as the authored element rather than as a session's output.
 The notebook runs in marimo Studio; this side owns the document half.
 
+### The hidden library is a catalog (place, reorder, remove)
+
+`marimo-doc sync` used to park exactly the hosts `body.html` named, which made every new
+block a rebuild. The library is now a **catalog**: one host per showable cell, plus the
+body's outputs and inline values. A host no block claims stays parked, live and invisible,
+so a result the notebook already has can be placed without a build.
+
+- **`hosts.available()`** lists the parked hosts. The `plugins/marimo` plugin contributes a
+  **live Insert submenu** (`contributes.menu`): **Insert → Notebook results** lists the
+  results no block uses and places one without a build. A `value:` result goes in at the
+  caret with `editor.insertInline`; a block goes through `insertBlock`. The management panel
+  remains for state, removal (**Remove** on an inline value too) and **↑/↓** reordering.
+- **`contributes.menu`** is a new plugin contribution kind: `instance.menu[id]()` returns
+  `{items, select}` when the submenu opens, so a list can be a question about the open page
+  rather than a declaration frozen at install time.
+- **`editor.removeInline(node)`** removes a `value:` slot from its sentence without taking the
+  paragraph with it; the host returns to the library and the slot becomes available again.
+- **A placed result is a content unit.** Clicking a block's **frame** (the outer few pixels;
+  the interior and its controls still drive the notebook) selects it with the figure tools;
+  an inline value is selected with **Alt-click**. **Remove** routes to
+  `editor.removeBlock` / `editor.removeInline`, parking the host. Size controls are hidden —
+  the notebook owns the result's size. `session.strip` and the history snapshot drop the
+  selection attribute, so a save cannot carry an outline.
+- **A `value:` result can be placed as a block or inline.** The Insert menu offers both; the
+  host is the same `mo-value` element, the slot decides whether it sits in a block or inside
+  a sentence.
+- **The demo has an interactive lab in the catalog**: a counter button, a submittable form, a
+  multiselect and a filtered table. They are catalog-only, so they are inserted from
+  **Insert → Notebook results** and exercised in place (the `check` asserts the button and
+  the form).
+- **The demo proxy is transparent about `Host`/`Origin`.** Studio keys a view client by the
+  host it is served under; rewriting them to the private Studio port made a widget update
+  look like a stale client (`409 Conflict`, shown as a widget error). The proxy now forwards
+  the public headers. A stale tab (a second tab, or one open across a rebuild) still gets a
+  409; the page shows **“This tab is out of date”** with a Reload button.
+- **`editor.moveBlock(node, ±1)` and `editor.removeBlock(node)`** are the structural edits a
+  plugin asks for, so one history entry, the dirty flag and a repagination stay the editor's.
+  Removal parks every host before the block leaves — a deleted block unplaces a result, it
+  never destroys one.
+- **`sync --minimal`** restores the old exact library for a view that wants to run nothing it
+  does not show. The default is the catalog; `create()` writes one too.
+- **A save route**: `doc.json` may carry `"save": {"url": …}`. `doc-edit.js` POSTs the body
+  there and honours `{ok, reload}`, which is how a served host writes the view's `body.html`
+  without a file picker. A view with no route keeps the picker/download path.
+- **`npm run demo:marimo` is disposable now.** It copies the notebook and view into
+  `.test-tmp/demo-marimo-<pid>/`, injects the plugin, syncs the catalog, runs Studio in
+  trusted mode, and serves a proxy whose `POST /__demo/body` writes the temp view. Save
+  reloads into the rebuilt page; Ctrl-C removes the temp copy. `demo/marimo` is untouched.
+- **Tests**: `hosts.spec.js` asserts place → move → return keeps the same node;
+  `view-doc.spec.js` opens the injected plugin on a `file://` draft and places a catalogued
+  result; `test/unit/demo-server.test.js` covers the proxy and the write route.
+
+### The body is the page (`body.html`, schema 2)
+
+A view's body was a four-kind block list — `heading`, `prose`, `quote`, `host` — and the
+page projected it into DOM on the way in and back into blocks on the way out. That second
+projection was the bug: a list, a table, a link, a bold run, a figure, or anything else the
+editor can author was **silently dropped on save**, because `doc-edit.js` had its own
+serializer that understood paragraphs and nothing else.
+
+The body is now `body.html`: **the page's `#content`, verbatim**, one block per line.
+
+- **One serializer.** `doc-edit.js` calls `session.strip()` (the page's rules for what the
+  session built) plus `figures.prepareClone()` (a figure's authored shell) on a clone and
+  takes `#content.children`. Nothing is re-implemented, so everything the editor can author
+  survives a save — and a save never carries a sheet, a page break, a resolved host, a site
+  id, a notice, a slot state or a fallback verdict.
+- **`doc.json` is metadata**: `{"schema": 2, "title": …, "edit": true}`. The page never writes
+  it.
+- **`marimo-doc migrate --view …`** converts a schema 1 `doc.json` block list into
+  `body.html` + metadata (captures included), once. `sync`, `build`, `validate` and the
+  provider all read the new pair; a schema 1 view still assembles, with the same renderer
+  `migrate` uses.
+- **Captures are authored**: `<img data-marimo-snapshot="">` inside its slot, so the fallback
+  is part of the body and survives a save. A one-file copy inlines the image and records
+  `data-doc-src`; the writer restores the authored `assets/…` path instead of baking base64.
+- **`npm run demo:marimo -- --trusted` now actually trusts.** The flag was printed and
+  documented but never set `MARIMO_STUDIO_TRUSTED_SERVER_RUNTIME`, so Save always fell back
+  to a download. Fixed, and the demo proves the whole loop: edit → save `body.html` → reload
+  (Studio rebuilds on the next request) → the prose and all 11 hosts, still live — and the
+  edit survives a server restart.
+- **Tests.** `view-doc.spec.js` asserts the round trip is byte-identical, that a list, table,
+  link and bold run survive, and that a draft's Save writes `body.html` (not the page, not a
+  block list); `demo/marimo/check.mjs` asserts the same on the served view in all three
+  flavours.
+
 ### Added
 
 - **`#marimo-library` and `[data-marimo-slot]`** — a block names a notebook result
@@ -92,7 +178,9 @@ The notebook runs in marimo Studio; this side owns the document half.
   against.
 - **The save path refuses session facts.** `session.strip()` removes `[data-marimo-host]`,
   restores the empty host from its `<template data-marimo-placeholder>`, and drops the slot's
-  condition; `session.problems()` names any of those that survives.
+  condition; `session.problems()` names any of those that survives. It also cleans a **parked
+  catalog host** — one never moved into a block — of the build's site id, the session's state
+  and any rendered output, so a full-document copy carries the authored empty library.
 - Two toast specs waited for *a* toast rather than for its message, and failed on a loaded
   machine; they now wait for the state they assert.
 

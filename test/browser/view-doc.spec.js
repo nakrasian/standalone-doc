@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { injectPlugin } from "../../tools/inject-plugin.mjs";
 
 /* The same view, assembled without Studio, opened from disk.
  *
@@ -55,7 +56,7 @@ function assemble(mode = "view", project = "shared") {
   const template = spawnSync("node", ["build.mjs", "view", `--mode=${mode}`, `--out=${path.relative(ROOT, TEMPLATE)}`], { cwd: ROOT, encoding: "utf8" });
   expect(template.status, template.stderr).toBe(0);
 
-  for (const file of ["doc.json", "library.html"]) {
+  for (const file of ["doc.json", "body.html", "library.html"]) {
     fs.copyFileSync(path.join(VIEW_SRC, file), path.join(TMP, "view", file));
   }
   fs.copyFileSync(path.join(TEMPLATE, "viewer-template.html"), path.join(TMP, "view", "runtime.html"));
@@ -87,7 +88,7 @@ test.describe("a view assembled without Studio", () => {
     const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
     /* No sibling can be loaded by a `file://` page, so nothing may point at one. */
     expect(html).not.toMatch(/<script[^>]*src="\.\//);
-    expect(html).not.toMatch(/<img[^>]*src="assets\//);
+    expect(html).not.toMatch(/<img[^>]*\ssrc="assets\//);
     expect(html).toContain("data:image/png;base64,");
 
     const problems = [];
@@ -157,26 +158,53 @@ test.describe("a view assembled without Studio", () => {
     expect(state.tones.every((tone) => tone === "fallback")).toBe(true);
   });
 
-  test("the editing layer serializes the body it was built from", async ({ page }) => {
+  test("the editing layer serializes the body it was built from — one serializer", async ({ page }) => {
     await page.goto("file://" + path.join(out, "index.html"));
     await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 20_000 });
     const round = await page.evaluate(() => {
-      const original = globalThis.DocEdit.body();
-      const blocks = globalThis.DocEdit.serialize();
+      const original = globalThis.DocEdit.body().content;
+      const serialized = globalThis.DocEdit.serialize();
       return {
-        types: blocks.map((block) => block.type).join(","),
-        sameTypes: blocks.map((block) => block.type).join(",") === original.blocks.map((block) => block.type).join(","),
-        sameHosts: blocks.filter((block) => block.type === "host").map((block) => block.slot).join(",")
-          === original.blocks.filter((block) => block.type === "host").map((block) => block.slot).join(","),
-        firstProse: blocks.find((block) => block.type === "prose")?.text ?? "",
-        originalProse: original.blocks.find((block) => block.type === "prose")?.text ?? "",
-        inline: blocks.find((block) => /summary\.orders/.test(block.text || ""))?.text?.includes("{{value:summary.orders}}") ?? false,
+        same: serialized.trim() === String(original).trim(),
+        slots: (serialized.match(/data-marimo-slot=/g) || []).length,
+        snapshots: (serialized.match(/data-marimo-snapshot/g) || []).length,
+        hosts: (serialized.match(/data-marimo-host/g) || []).length,
+        states: (serialized.match(/data-marimo-state|data-marimo-live|data-marimo-fallback/g) || []).length,
+        pageBreaks: (serialized.match(/data-page-start|data-frag/g) || []).length,
+        lines: serialized.trim().split("\n").length,
       };
     });
-    expect(round.sameTypes).toBe(true);
-    expect(round.sameHosts).toBe(true);
-    expect(round.firstProse).toBe(round.originalProse);
-    expect(round.inline).toBe(true);
+    /* The body is the page's #content: the round trip is the file, not a projection of it. */
+    expect(round.same).toBe(true);
+    expect(round.slots).toBeGreaterThan(8);
+    expect(round.snapshots).toBeGreaterThan(6);
+    expect(round.hosts).toBe(0);
+    expect(round.states).toBe(0);
+    expect(round.pageBreaks).toBe(0);
+    expect(round.lines).toBeGreaterThan(20);
+  });
+
+  test("a save keeps what the editor can author, not just paragraphs", async ({ page }) => {
+    /* The old body was a four-kind block list, so a list, a table, a link and a bold run
+       were silently dropped on save. `session.strip()` is the page's own serializer, so
+       what it removes is session state — never the author's markup. */
+    await page.goto("file://" + path.join(out, "index.html"));
+    await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 20_000 });
+    const saved = await page.evaluate(() => {
+      const content = document.getElementById("content");
+      const list = document.createElement("ul");
+      list.innerHTML = "<li>one</li><li>two</li>";
+      const table = document.createElement("table");
+      table.innerHTML = "<tbody><tr><td>cell</td></tr></tbody>";
+      const rich = document.createElement("p");
+      rich.innerHTML = 'A <b>bold</b> claim and a <a href="https://example.com">link</a>.';
+      content.append(list, table, rich);
+      return globalThis.DocEdit.serialize();
+    });
+    expect(saved).toContain("<ul><li>one</li><li>two</li></ul>");
+    expect(saved).toContain("<table><tbody><tr><td>cell</td></tr></tbody></table>");
+    expect(saved).toContain('<b>bold</b>');
+    expect(saved).toContain('<a href="https://example.com">link</a>');
   });
 });
 
@@ -253,7 +281,7 @@ test.describe("the same view as a draft and a review", () => {
 
   test("a draft's Save writes the body, not the page", async ({ page }) => {
     /* The page is a build artifact. Save is a capability the page provides (`body`), and the
-       editor's own button reaches it: what is written is `doc.json`, never the HTML. A
+       editor's own button reaches it: what is written is `body.html`, never the HTML page. A
        document that provides no such writer saves exactly as it always has. */
     const out = build("edit", test.info().project.name);
     await page.goto("file://" + path.join(out, "index.html"));
@@ -262,32 +290,30 @@ test.describe("the same view as a draft and a review", () => {
     expect(await page.evaluate(() => globalThis.StandaloneDoc.can("body"))).toBe(true);
     await page.evaluate(() => {
       globalThis.__written = null;
-      globalThis.showSaveFilePicker = async () => ({
-        createWritable: async () => ({ write: async (text) => { globalThis.__written = text; }, close: async () => {} }),
-        queryPermission: async () => "granted",
-      });
+      globalThis.showSaveFilePicker = async (options) => {
+        globalThis.__picker = options;
+        return {
+          createWritable: async () => ({ write: async (text) => { globalThis.__written = text; }, close: async () => {} }),
+          queryPermission: async () => "granted",
+        };
+      };
     });
     await page.locator("[data-save]:visible").first().click();
     await page.waitForFunction(() => globalThis.__written !== null, null, { timeout: 10_000 });
-    const saved = await page.evaluate(() => {
-      const text = globalThis.__written;
-      let parsed = null;
-      try { parsed = JSON.parse(text); } catch {}
-      return {
-        isJson: Boolean(parsed && parsed.schema),
-        blocks: parsed?.blocks?.length ?? 0,
-        title: parsed?.title ?? "",
-        prose: parsed?.blocks?.find((block) => block.type === "prose")?.text?.slice(0, 30) ?? "",
-        html: /^\s*<!doctype|<html/i.test(text),
-        hosts: (parsed?.blocks || []).filter((block) => block.type === "host").length,
-      };
-    });
-    expect(saved.isJson).toBe(true);
-    expect(saved.html).toBe(false);
-    expect(saved.blocks).toBeGreaterThan(20);
-    expect(saved.hosts).toBeGreaterThan(8);
-    expect(saved.title).toBe("Regional orders — quarterly review");
-    expect(saved.prose.startsWith("A quarterly review")).toBe(true);
+    const saved = await page.evaluate(() => ({
+      text: globalThis.__written,
+      name: globalThis.__picker?.suggestedName ?? "",
+      accept: Object.keys(globalThis.__picker?.types?.[0]?.accept ?? {}).join(","),
+    }));
+    /* A body is a fragment of HTML, not a document and not JSON. */
+    expect(saved.name).toBe("body.html");
+    expect(saved.accept).toBe("text/html");
+    expect(/^\s*<!doctype|<html/i.test(saved.text)).toBe(false);
+    expect(saved.text).not.toMatch(/^\s*\{/);
+    expect(saved.text).toContain("<h1>Regional orders</h1>");
+    expect(saved.text).toMatch(/A quarterly review/);
+    expect((saved.text.match(/data-marimo-slot=/g) || []).length).toBeGreaterThan(8);
+    expect(saved.text).not.toMatch(/data-marimo-host|data-marimo-state|data-marimo-fallback/);
   });
 
   test("an exported copy carries the body, and none of the session", async ({ page }) => {
@@ -314,6 +340,188 @@ test.describe("the same view as a draft and a review", () => {
     expect(copy.hosts).toBe(0);
     expect(copy.live).toBe(0);
     expect(copy.guards).toBe(0);
+  });
+
+  test("the notebook plugin places a catalogued result, and returns it", async ({ page }) => {
+    /* The library is a catalog, so the plugin can place a result the body does not name.
+       The page is the draft flavour: `hosts` and `editor` are both here, and the plugin is
+       the same bytes the demo serves. No Studio: a `file://` page has no session, but the
+       move is the gesture under test — the host element, not its rendering. */
+    const out = build("edit", test.info().project.name);
+    const file = path.join(out, "index-plugin.html");
+    fs.writeFileSync(file, injectPlugin(fs.readFileSync(path.join(out, "index.html"), "utf8")));
+
+    const problems = [];
+    page.on("pageerror", (error) => problems.push(String(error)));
+    await page.goto("file://" + file);
+    await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 25_000 });
+
+    const before = await page.evaluate(() => {
+      globalThis.__chart = document.querySelector('#marimo-library marimo-cell[name="chart"]');
+      globalThis.StandaloneDoc.modules.plugins.openPanel("marimo", "hosts");
+      const body = document.querySelector("dialog[data-plugin-ui] .pp-body");
+      return {
+        chartParked: Boolean(globalThis.__chart),
+        rows: body?.querySelectorAll("[data-mp-rows] tr").length ?? 0,
+        blockSlots: document.querySelectorAll("#content > [data-marimo-slot]").length,
+        available: [...(body?.querySelectorAll("[data-mp-place]") || [])].map((button) => button.getAttribute("data-mp-place")),
+      };
+    });
+    expect(before.chartParked).toBe(true);
+    expect(before.available).toContain("cell:chart");
+    expect(before.rows).toBeGreaterThan(8);
+
+    await page.locator('[data-mp-place="cell:chart"]').click();
+    await page.waitForFunction(
+      () => Boolean(document.querySelector('[data-marimo-slot="cell:chart"] [data-marimo-host]')),
+      null,
+      { timeout: 10_000 },
+    );
+    const placed = await page.evaluate(() => ({
+      same: document.querySelector('[data-marimo-slot="cell:chart"] [data-marimo-host]') === globalThis.__chart,
+      slots: document.querySelectorAll("#content > [data-marimo-slot]").length,
+      available: globalThis.StandaloneDoc.modules.hosts.available().map((row) => row.key),
+    }));
+    expect(placed.same).toBe(true);
+    expect(placed.slots).toBe(before.blockSlots + 1);
+    expect(placed.available).not.toContain("cell:chart");
+
+    const removed = await page.evaluate(() => {
+      globalThis.StandaloneDoc.modules.editor.removeBlock(
+        document.querySelector('[data-marimo-slot="cell:chart"]'),
+      );
+      return {
+        gone: !document.querySelector('[data-marimo-slot="cell:chart"]'),
+        parked: document.querySelector('#marimo-library marimo-cell[name="chart"]') === globalThis.__chart,
+        available: globalThis.StandaloneDoc.modules.hosts.available().map((row) => row.key),
+      };
+    });
+    expect(removed.gone).toBe(true);
+    expect(removed.parked).toBe(true);
+    expect(removed.available).toContain("cell:chart");
+    expect(problems).toEqual([]);
+  });
+
+  test("a result is a content unit: Insert, select and Remove, block or inline", async ({ page }) => {
+    /* The Insert menu is a live menu: its rows are asked for when it opens, because which
+       results are available is a fact about the page. A `value:` slot can be a block or an
+       inline unit; both are selected by the figure tools and removed through the editor,
+       which parks the host rather than re-creating it. */
+    const out = build("edit", test.info().project.name);
+    const file = path.join(out, "index-menu.html");
+    fs.writeFileSync(file, injectPlugin(fs.readFileSync(path.join(out, "index.html"), "utf8")));
+
+    await page.goto("file://" + file);
+    await page.waitForFunction(() => globalThis.StandaloneDoc?.state === "ready", null, { timeout: 25_000 });
+
+    /* Unplace one inline value first: the menu lists only what the page does not already
+       show, and the removal has to leave the sentence intact. */
+    await page.evaluate(() => globalThis.StandaloneDoc.modules.plugins.openPanel("marimo", "hosts"));
+    await page.locator('[data-mp-action="remove-inline"][data-mp-key="value:summary.orders"]:visible').first().click();
+    await page.waitForFunction(
+      () => !document.querySelector('[data-marimo-slot="value:summary.orders"]'),
+      null,
+      { timeout: 10_000 },
+    );
+    const afterRemove = await page.evaluate(() => ({
+      available: globalThis.StandaloneDoc.modules.hosts.available().map((row) => row.key),
+      paragraph: document.querySelector("#content > p")?.textContent ?? "",
+    }));
+    expect(afterRemove.available).toContain("value:summary.orders");
+    expect(afterRemove.paragraph).toContain("A quarterly review");
+    await page.locator("dialog[data-plugin-ui] button").filter({ hasText: "Close" }).first().click();
+
+    const openNotebookResults = async () => {
+      await page.locator("#app-toolbar [data-menu]:visible").filter({ hasText: "Insert" }).first().click();
+      await page.locator("[data-submenu-trigger]:visible").filter({ hasText: "Notebook results" }).first().click();
+    };
+
+    await openNotebookResults();
+    const choices = await page.evaluate(() => [...document.querySelectorAll("[data-plugin-menu-run]")]
+      .filter((button) => button.offsetParent)
+      .map((button) => button.dataset.pluginChoice));
+    expect(choices).toContain("cell:chart");
+    expect(choices).toContain("block:value:summary.orders");
+    expect(choices).toContain("inline:value:summary.orders");
+
+    await page.locator('[data-plugin-choice="cell:chart"]:visible').click();
+    await page.waitForFunction(
+      () => Boolean(document.querySelector('[data-marimo-slot="cell:chart"] [data-marimo-host]')),
+      null,
+      { timeout: 10_000 },
+    );
+
+    /* The interior belongs to the result; only the frame selects. Test that on the chart,
+       whose centre is large enough to be an interior. */
+    const chartSlot = page.locator('[data-marimo-slot="cell:chart"]').first();
+    /* The file:// host has no session, so give it a frame tall enough to have an interior. */
+    await chartSlot.evaluate((el) => { el.style.minHeight = "200px"; });
+    await chartSlot.scrollIntoViewIfNeeded();
+    const chartBox = await chartSlot.boundingBox();
+    await page.mouse.click(chartBox.x + chartBox.width / 2, chartBox.y + chartBox.height / 2);
+    expect(await chartSlot.getAttribute("data-selected")).toBeNull();
+    await page.mouse.click(chartBox.x + 2, chartBox.y + 2);
+    await page.waitForFunction(
+      () => document.querySelector('[data-marimo-slot="cell:chart"]')?.hasAttribute("data-selected"),
+      null,
+      { timeout: 10_000 },
+    );
+    await expect(page.locator("#figure-tools")).toHaveAttribute("data-unit", "host");
+    await page.mouse.click(10, 10);
+
+    /* A value as a block: the same frame gesture, then the figure tools' Remove. */
+    await openNotebookResults();
+    await page.locator('[data-plugin-choice="block:value:summary.orders"]:visible').click();
+    const blockValue = page.locator('div[data-marimo-slot="value:summary.orders"]').first();
+    await blockValue.waitFor({ state: "visible", timeout: 10_000 });
+    await blockValue.evaluate((el) => { el.style.minHeight = "120px"; });
+    await blockValue.scrollIntoViewIfNeeded();
+    const valueBox = await blockValue.boundingBox();
+    await page.mouse.click(valueBox.x + 2, valueBox.y + 2);
+    await page.waitForFunction(
+      () => document.querySelector('div[data-marimo-slot="value:summary.orders"]')?.hasAttribute("data-selected"),
+      null,
+      { timeout: 10_000 },
+    );
+    await expect(page.locator("#figure-tools")).toBeVisible();
+    await expect(page.locator("#figure-tools")).toHaveAttribute("data-unit", "host");
+    await page.locator("#figure-tools [data-figure-remove]").click();
+    await page.waitForFunction(
+      () => !document.querySelector('div[data-marimo-slot="value:summary.orders"]'),
+      null,
+      { timeout: 10_000 },
+    );
+
+    /* The same value inline: place the caret in the first sentence, insert, select, remove. */
+    await page.evaluate(() => {
+      const paragraph = document.querySelector("#content > p");
+      const range = document.createRange();
+      range.selectNodeContents(paragraph);
+      range.collapse(false);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+    await openNotebookResults();
+    await page.locator('[data-plugin-choice="inline:value:summary.orders"]:visible').click();
+    const inlineValue = page.locator('span[data-marimo-slot="value:summary.orders"]').first();
+    await inlineValue.waitFor({ state: "visible", timeout: 10_000 });
+    /* Inline is too small for a frame: Alt-click is its selection gesture. */
+    await inlineValue.click({ modifiers: ["Alt"] });
+    await page.waitForFunction(
+      () => document.querySelector('span[data-marimo-slot="value:summary.orders"]')?.hasAttribute("data-selected"),
+      null,
+      { timeout: 10_000 },
+    );
+    await expect(page.locator("#figure-tools")).toHaveAttribute("data-unit", "host");
+    await page.locator("#figure-tools [data-figure-remove]").click();
+    await page.waitForFunction(
+      () => !document.querySelector('span[data-marimo-slot="value:summary.orders"]'),
+      null,
+      { timeout: 10_000 },
+    );
+    const availableAfter = await page.evaluate(() => globalThis.StandaloneDoc.modules.hosts.available().map((row) => row.key));
+    expect(availableAfter).toContain("value:summary.orders");
   });
 
   test("a review is comments over live results", async ({ page }) => {

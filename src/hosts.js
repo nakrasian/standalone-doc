@@ -72,6 +72,19 @@ export function createHosts(deps = {}) {
     return node.localName === spec.tags[0] && node.getAttribute(spec.attribute) === value;
   }
 
+  /** The document key a host element names: `cell:x`, `output:y`, `value:z`. */
+  function keyOf(node) {
+    if (!node || node.nodeType !== 1) return null;
+    if (node.localName === "marimo-cell" && node.hasAttribute("name")) {
+      return `cell:${node.getAttribute("name")}`;
+    }
+    if (node.localName === "marimo-output" && node.hasAttribute("value")) {
+      return `output:${node.getAttribute("value")}`;
+    }
+    if (node.hasAttribute("mo-value")) return `value:${node.getAttribute("mo-value")}`;
+    return null;
+  }
+
   /** The host in the library that answers `key`, or null. A claimed host lives in a slot. */
   function hostFor(key, {claimable = false} = {}) {
     const parsed = splitKey(key);
@@ -387,14 +400,47 @@ export function createHosts(deps = {}) {
     });
   }
 
-  /** The authored library markup: one empty host per key. Never reads the live DOM. */
+  /**
+   * Hosts still in the library, i.e. results this document *could* show but does not.
+   *
+   * The catalog is ordinary authored markup: a host that no block claims stays parked and
+   * keeps its projection site, so placing it later is a DOM move rather than a build. A
+   * `value:` host is an inline span, not a block — a caller lists it but cannot place it.
+   */
+  function available() {
+    const root = library();
+    if (!root) return [];
+    const rows = [];
+    for (const node of root.querySelectorAll(HOST_TAGS)) {
+      const key = keyOf(node);
+      const parsed = key ? splitKey(key) : null;
+      if (!key || !parsed) continue;
+      const claim = claims.get(key);
+      if (claim && claim.node === node) continue;
+      rows.push({key, kind: parsed.kind, target: parsed.value, node});
+    }
+    return rows;
+  }
+
+  /** The authored library: every host, empty and without the build's/session's stamps. */
   function libraryMarkup() {
+    const root = library();
+    if (!root) return "";
+    const markup = (node) => {
+      const empty = node.cloneNode(false);
+      for (const attribute of [...empty.attributes]) {
+        if (attribute.name.startsWith("data-")) empty.removeAttribute(attribute.name);
+      }
+      return empty.outerHTML;
+    };
     const lines = [];
-    for (const template of library()?.querySelectorAll("template[data-marimo-placeholder]") || []) {
-      const node = template.content.firstElementChild;
-      if (!node) continue;
-      const attributes = [...node.attributes].map(({name, value}) => `${name}="${value}"`).join(" ");
-      lines.push(`<${node.localName}${attributes ? " " + attributes : ""}></${node.localName}>`);
+    for (const child of root.children) {
+      if (child.matches("template[data-marimo-placeholder]")) {
+        const hosted = child.content.firstElementChild;
+        if (hosted) lines.push(markup(hosted));
+      } else if (child.matches(HOST_TAGS)) {
+        lines.push(markup(child));
+      }
     }
     return lines.join("\n");
   }
@@ -430,10 +476,10 @@ export function createHosts(deps = {}) {
   scan();
   status()?.refresh?.();
 
-  const api = {scan, claim, park, parkAll, usage, diagnostics, libraryMarkup, get claims() {return claims;}};
+  const api = {scan, claim, park, parkAll, usage, diagnostics, available, libraryMarkup, get claims() {return claims;}};
   const registry = env && env.StandaloneDoc;
   if (registry && typeof registry.provide === "function") {
-    registry.provide("hosts", {scan, usage, diagnostics, libraryMarkup});
+    registry.provide("hosts", {scan, usage, diagnostics, available, libraryMarkup});
   }
   return api;
 }

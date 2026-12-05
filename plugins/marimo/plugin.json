@@ -2,11 +2,11 @@
   "schema": 1,
   "id": "marimo",
   "label": "Notebook hosts",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "api": 4,
   "island": "sealed",
   "entry": "marimo",
-  "about": "Inspect the notebook results a Studio view places: one row per block, its host key, what the session says about it, and the diagnostic the next build would report. Repository of the document's own library, not of the notebook: adding a result is a rebuild, never a page action.",
+  "about": "Place, reorder and remove the notebook results a Studio view parks in its hidden library. Available results and value: slots live in Insert \u2192 Notebook results; the panel reports state and removes placed blocks.",
   "publishBase": "runtime",
   "orderBase": 900,
   "pinBase": 940,
@@ -21,7 +21,23 @@
   ],
   "pins": [],
   "contributes": {
-    "panel": [{ "id": "hosts", "label": "Notebook results" }],
-    "command": [{ "id": "rescan", "label": "Re-claim notebook hosts" }]
+    "menu": [
+      {
+        "id": "results",
+        "label": "Notebook results"
+      }
+    ],
+    "panel": [
+      {
+        "id": "hosts",
+        "label": "Notebook results"
+      }
+    ],
+    "command": [
+      {
+        "id": "rescan",
+        "label": "Re-claim notebook hosts"
+      }
+    ]
   }
 }

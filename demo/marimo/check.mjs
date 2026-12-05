@@ -4,8 +4,8 @@
  *   npm run demo:marimo            (in one shell)
  *   node demo/marimo/check.mjs     (in another, with --shots for screenshots)
  *
- * The page is served by Studio inside an opaque-origin frame by default, so everything here
- * looks for the frame that holds `#app-shell` rather than assuming the top-level document.
+ * The demo serves the page top-level (trusted) by default, but check.mjs still looks for the
+ * frame that holds `#app-shell` so it also works against a framed Studio view.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -66,6 +66,10 @@ const doc = await frame.evaluate(() => {
       state: host.dataset.state || null,
       moved: Boolean(host.closest("[data-marimo-slot]")),
     })),
+    placed: [...document.querySelectorAll("marimo-cell, marimo-output, [mo-value]")].filter((host) => host.closest("[data-marimo-slot]")).length,
+    parked: [...document.querySelectorAll("marimo-cell, marimo-output, [mo-value]")].filter((host) => !host.closest("[data-marimo-slot]")).length,
+    available: globalThis.StandaloneDoc?.modules?.hosts?.available?.().length ?? null,
+    endpoint: globalThis.DocEdit?.body?.()?.save?.url ?? null,
     blocks: slots.map((slot) => ({
       key: slot.getAttribute("data-marimo-slot"),
       state: slot.getAttribute("data-marimo-state"),
@@ -104,8 +108,11 @@ check("the shell is there", doc.shell);
 check("the title comes from doc.json", /quarterly review/i.test(doc.title), doc.title);
 check("every result is live", doc.hosts.length >= 9 && doc.hosts.every((host) => host.state === "ready"),
   doc.hosts.map((host) => `${host.key}=${host.state}`).join(" "));
-check("every result was moved into a block", doc.hosts.every((host) => host.moved));
-check("every block is live, with no notice", doc.blocks.length === doc.hosts.length && doc.blocks.every((block) => block.state === "live" && block.notices === 0),
+check("every placed result was moved into a block", doc.placed === doc.blocks.length && doc.blocks.length >= 9,
+  `${doc.placed} placed, ${doc.blocks.length} blocks`);
+check("the hidden library keeps the unplaced catalog", doc.parked >= 1 && doc.available === doc.parked,
+  `${doc.parked} parked, ${doc.available} available`);
+check("every block is live, with no notice", doc.blocks.every((block) => block.state === "live" && block.notices === 0),
   doc.blocks.map((block) => `${block.key}=${block.state}`).join(" "));
 check("the prose is the author's", doc.heading === "Regional orders" && doc.firstParagraph.startsWith("A quarterly review"),
   `${doc.heading} · ${doc.firstParagraph.slice(0, 40)}…`);
@@ -193,6 +200,15 @@ async function selectRegion(value, expected) {
 }
 
 await selectRegion("East", 885);
+/* The value settles first; the chart and table are separate results. Wait for every
+   placed slot to report live before reading the document, or a `pending` block is read as
+   a stale one. */
+await frame.waitForFunction(
+  () => [...document.querySelectorAll("[data-marimo-slot]")].every((slot) => slot.getAttribute("data-marimo-state") === "live"),
+  null, {timeout: 25_000}).catch(() => {});
+await frame.waitForFunction(
+  () => document.querySelector("marimo-output[value='chart'] svg rect[fill='#2f6fed']")?.getAttribute("x") !== "0",
+  null, {timeout: 10_000}).catch(() => {});
 const east = await frame.evaluate(() => ({
   orders: Number(document.querySelector("[mo-value='summary.orders']")?.marimoValue),
   headline: document.querySelector("marimo-cell[name='headline']")?.textContent?.trim() ?? "",
@@ -230,7 +246,9 @@ if (await slider.count()) {
       node.dispatchEvent(new Event("change", {bubbles: true}));
     });
   });
-  await page.waitForTimeout(1400);
+  await frame.waitForFunction(
+    () => [...document.querySelectorAll("[data-marimo-slot]")].every((slot) => slot.getAttribute("data-marimo-state") === "live"),
+    null, {timeout: 20_000}).catch(() => {});
   const verdict = await frame.evaluate(() => document.querySelector("marimo-cell[name='verdict']")?.textContent?.trim() ?? "");
   check("the slider changes the verdict", /short of the target/.test(verdict), verdict.slice(0, 60));
 }
@@ -240,24 +258,20 @@ if (doc.mode === "view") {
 
 const roundTrip = await frame.evaluate(() => {
   if (!globalThis.DocEdit) return null;
-  const original = globalThis.DocEdit.body();
+  const original = globalThis.DocEdit.body().content;
   const serialized = globalThis.DocEdit.serialize();
-  const hostFields = (blocks) => blocks.filter((block) => block.type === "host")
-    .map((block) => Object.keys(block).sort().join(","));
   return {
-    blocks: serialized.length,
-    sameCount: serialized.length === original.blocks.length,
-    sameTypes: serialized.map((block) => block.type).join(",") === original.blocks.map((block) => block.type).join(","),
-    sameText: serialized.filter((block) => block.type !== "host").every((block, index) => {
-      const before = original.blocks.filter((item) => item.type !== "host")[index];
-      return block.text === before.text;
-    }),
-    sameHostFields: hostFields(serialized).join("|") === hostFields(original.blocks).join("|"),
-    firstParagraph: serialized.find((block) => block.type === "prose")?.text?.slice(0, 30),
+    lines: serialized.trim().split("\n").length,
+    same: serialized.trim() === String(original).trim(),
+    slots: (serialized.match(/data-marimo-slot=/g) || []).length,
+    snapshots: (serialized.match(/data-marimo-snapshot/g) || []).length,
+    session: (serialized.match(/data-marimo-host|data-marimo-state|data-marimo-fallback|data-page-start/g) || []).length,
+    firstParagraph: serialized.split("\n").find((line) => line.startsWith("<p>"))?.replace(/<[^>]+>/g, "").slice(0, 30),
   };
 });
-check("the page serializes back to its body", roundTrip && roundTrip.sameCount && roundTrip.sameTypes && roundTrip.sameText && roundTrip.sameHostFields,
-  roundTrip ? `${roundTrip.blocks} blocks, first: ${roundTrip.firstParagraph}…` : "no DocEdit");
+check("the page serializes back to its body, one serializer",
+  roundTrip && roundTrip.same && roundTrip.slots > 8 && roundTrip.snapshots > 6 && roundTrip.session === 0,
+  roundTrip ? `${roundTrip.lines} lines, ${roundTrip.slots} slots, ${roundTrip.snapshots} captures, first: ${roundTrip.firstParagraph}…` : "no DocEdit");
 
 const edited = await frame.evaluate(() => {
   globalThis.DocEdit.setEditing(true);
@@ -270,17 +284,17 @@ const edited = await frame.evaluate(() => {
   selection.removeAllRanges();
   selection.addRange(range);
   document.execCommand("insertText", false, " EDITED.");
-  const blocks = globalThis.DocEdit.serialize();
+  const content = globalThis.DocEdit.serialize();
   globalThis.DocEdit.setEditing(false);
-  return blocks.find((block) => block.type === "prose")?.text?.slice(-24) ?? "";
+  return content.split("\n").find((line) => line.startsWith("<p>"))?.slice(-24) ?? "";
 });
-check("an edit lands in the serialized body", /EDITED\.$/.test(edited), edited);
+check("an edit lands in the serialized body", /EDITED\.<\/p>$/.test(edited), edited);
 
 }
 
 /* ---- save: the body, whichever flavour owns the button ---- */
 /* The picker is replaced by a recorder, but a framed view cannot open one at all: then the
-   page *downloads* doc.json. Both are the same promise — the bytes are the body, never the
+   page *downloads* body.html. Both are the same promise — the bytes are the body, never the
    page — so the check accepts either and reads what actually moved. */
 async function bodySave(selector) {
   const files = [];
@@ -291,10 +305,14 @@ async function bodySave(selector) {
   page.on("download", onDownload);
   await frame.evaluate(() => {
     globalThis.__written = null;
-    window.showSaveFilePicker = async () => ({
-      createWritable: async () => ({ write: async (text) => { globalThis.__written = text; }, close: async () => {} }),
-      queryPermission: async () => "granted",
-    });
+    globalThis.__picker = null;
+    window.showSaveFilePicker = async (options) => {
+      globalThis.__picker = options;
+      return {
+        createWritable: async () => ({ write: async (text) => { globalThis.__written = text; }, close: async () => {} }),
+        queryPermission: async () => "granted",
+      };
+    };
   });
   const button = frame.locator(selector).first();
   if (!(await button.count())) return {missing: true};
@@ -304,26 +322,48 @@ async function bodySave(selector) {
   page.off("download", onDownload);
 
   const inPage = await frame.evaluate(() => globalThis.__written);
+  const name = await frame.evaluate(() => globalThis.__picker?.suggestedName ?? "");
   const text = inPage ?? (files.length ? await files[0].read : null);
-  let parsed = null;
-  try { parsed = JSON.parse(text || ""); } catch {}
   return {
     wrote: Boolean(text),
-    isJson: Boolean(parsed && parsed.schema),
-    blocks: parsed?.blocks?.length ?? 0,
-    title: parsed?.title ?? "",
-    firstProse: parsed?.blocks?.find((block) => block.type === "prose")?.text?.slice(0, 32) ?? "",
+    name,
+    isFragment: !/^\s*<!doctype|<html/i.test(text || "") && !/^\s*\{/.test(text || ""),
+    slots: (text?.match(/data-marimo-slot=/g) || []).length,
+    firstProse: text?.split("\n").find((line) => line.startsWith("<p>"))?.replace(/<[^>]+>/g, "").slice(0, 32) ?? "",
     downloads: files.map((file) => file.name),
-    html: /^\s*<!doctype|<html/i.test(text || ""),
   };
 }
 
 /* A reader's Save is behind "Edit prose"; the editor's is on the toolbar. */
-if (doc.mode === "view") await frame.locator("[data-doc-edit-toggle]").click();
-const saved = await bodySave(doc.mode === "view" ? "[data-doc-edit-save]" : "[data-save]:visible");
-check(`${doc.mode === "view" ? "a view's prose bar" : `a ${doc.mode}'s Save button`} writes the body, not the page`,
-  saved.wrote && saved.isJson && saved.blocks === 29 && /^A quarterly review/.test(saved.firstProse) && !saved.html,
-  `${saved.blocks} blocks, title "${saved.title}", downloads ${saved.downloads.join(",") || "none"}`);
+if (doc.endpoint) {
+  /* The demo's host owns a write route. This is the same body a button would post; it
+     does not reload, so the rest of the checks keep their page. */
+  const routed = await frame.evaluate(async () => {
+    const body = globalThis.DocEdit.serialize();
+    const response = await fetch(globalThis.DocEdit.body().save.url, {
+      method: "POST",
+      headers: {"content-type": "text/html; charset=utf-8"},
+      body,
+    });
+    let answer = null;
+    try { answer = await response.json(); } catch { /* no JSON */ }
+    return {
+      status: response.status,
+      ok: answer?.ok,
+      bytes: answer?.bytes,
+      slots: (body.match(/data-marimo-slot=/g) || []).length,
+    };
+  });
+  check("the save route writes the body (body.html)", routed.status === 200 && routed.ok && routed.slots === 11,
+    `HTTP ${routed.status}, ${routed.bytes} bytes, ${routed.slots} slots`);
+} else {
+  if (doc.mode === "view") await frame.locator("[data-doc-edit-toggle]").click();
+  const saved = await bodySave(doc.mode === "view" ? "[data-doc-edit-save]" : "[data-save]:visible");
+  check(`${doc.mode === "view" ? "a view's prose bar" : `a ${doc.mode}'s Save button`} writes the body (body.html), not the page`,
+    saved.wrote && saved.isFragment && saved.slots === 11 && /^A quarterly review/.test(saved.firstProse)
+      && (saved.name === "body.html" || saved.downloads.includes("body.html")),
+    `name "${saved.name}", ${saved.slots} slots, ${saved.firstProse}…, downloads ${saved.downloads.join(",") || "none"}`);
+}
 
 /* An exported copy is not a dead end: it carries the body it was built from, and none of the
    session's stamps. This is the pipeline "Save as… → HTML" runs (`session.strip`). */
@@ -371,8 +411,134 @@ if (doc.mode === "edit") {
       copies: document.querySelectorAll("marimo-cell, marimo-output, [mo-value]").length,
     };
   });
-  check("undo in a draft keeps the same host", afterUndo.same && afterUndo.connected && afterUndo.ready !== false && afterUndo.copies === 11,
-    `same=${afterUndo.same} copies=${afterUndo.copies} state=${afterUndo.state}`);
+  check("undo in a draft keeps the same host", afterUndo.same && afterUndo.connected && afterUndo.ready !== false && afterUndo.copies === doc.hosts.length,
+    `same=${afterUndo.same} copies=${afterUndo.copies}/${doc.hosts.length} state=${afterUndo.state}`);
+}
+
+/* ---- the catalog, the plugin and the route: place → save → reload ---- */
+if (doc.mode === "edit" && doc.endpoint) {
+  const menu = await frame.evaluate(() => {
+    const insert = [...document.querySelectorAll("#app-toolbar [data-menu]")]
+      .find((button) => /Insert/.test(button.textContent) && button.offsetParent);
+    insert?.click();
+    const trigger = [...document.querySelectorAll("[data-submenu-trigger]")]
+      .find((button) => /Notebook results/.test(button.textContent) && button.offsetParent);
+    trigger?.click();
+    return {
+      insert: Boolean(insert),
+      trigger: Boolean(trigger),
+      choices: [...document.querySelectorAll("[data-plugin-menu-run]")]
+        .filter((button) => button.offsetParent)
+        .map((button) => button.dataset.pluginChoice),
+    };
+  });
+  const key = "cell:chart";
+  check("the catalog is in the Insert menu",
+    menu.insert && menu.trigger && menu.choices.includes(key),
+    `${menu.choices.length} choices: ${menu.choices.slice(0, 3).join(", ")}…`);
+
+  if (menu.insert && menu.choices.includes(key)) {
+    const originalBody = await frame.evaluate(() => globalThis.DocEdit.serialize());
+    await frame.locator(`[data-plugin-choice="${key}"]:visible`).click();
+    await frame.waitForFunction(
+      (wanted) => document.querySelector(`[data-marimo-slot="${wanted}"]`)?.getAttribute("data-marimo-state") === "live",
+      key, {timeout: 20_000});
+    const placed = await frame.evaluate((wanted) => ({
+      slots: document.querySelectorAll("[data-marimo-slot]").length,
+      present: Boolean(document.querySelector(`[data-marimo-slot="${wanted}"]`)),
+    }), key);
+    check("Insert places a catalogued result", placed.present && placed.slots === doc.blocks.length + 1,
+      `${placed.slots} slots, ${key}`);
+
+    /* Save is the page's own writer: with a route it posts the body, and the page reloads
+       into the rebuilt view. The result is not re-created — it was already parked. */
+    const answered = page.waitForResponse(
+      (response) => response.url().includes("/__demo/body") && response.request().method() === "POST",
+      {timeout: 15_000});
+    const reloaded = page.waitForEvent("load", {timeout: 30_000});
+    await frame.evaluate(() => globalThis.DocEdit.write()).catch(() => {});
+    const response = await answered;
+    await reloaded.catch(() => {});
+    check("the saved body is accepted and the page reloads", response.status() === 200,
+      `HTTP ${response.status()}`);
+
+    frame = page.mainFrame();
+    await frame.waitForFunction(
+      () => document.querySelector("#app-shell") && globalThis.StandaloneDoc?.state === "ready",
+      null, {timeout: 30_000});
+    await frame.waitForFunction(
+      (key) => document.querySelector(`[data-marimo-slot="${key}"]`)?.getAttribute("data-marimo-state") === "live",
+      key, {timeout: 30_000});
+    const kept = await frame.evaluate((key) => ({
+      present: Boolean(document.querySelector(`[data-marimo-slot="${key}"]`)),
+      state: document.querySelector(`[data-marimo-slot="${key}"]`)?.getAttribute("data-marimo-state") || null,
+      parked: [...document.querySelectorAll("marimo-cell, marimo-output, [mo-value]")].filter((host) => !host.closest("[data-marimo-slot]")).length,
+    }), key);
+    check("the saved placement survives reload and rebuild", kept.present && kept.state === "live",
+      `${key}=${kept.state}, ${kept.parked} still parked`);
+
+    /* The demo is disposable, but the check should be repeatable: put the body back. */
+    const restored = await frame.evaluate(async (body) => {
+      const response = await fetch(globalThis.DocEdit.body().save.url, {
+        method: "POST",
+        headers: {"content-type": "text/html; charset=utf-8"},
+        body,
+      });
+      return response.status;
+    }, originalBody);
+    check("the check restores the body for the next run", restored === 200, `HTTP ${restored}`);
+
+    /* The restore was a source write; reload into the rebuilt view before touching a
+       widget, or the page keeps the session of the body it no longer serves. */
+    await page.reload({waitUntil: "domcontentloaded"});
+    frame = page.mainFrame();
+    await frame.waitForFunction(
+      () => document.querySelector("#app-shell") && globalThis.StandaloneDoc?.state === "ready",
+      null, {timeout: 30_000});
+
+    /* ---- the interactive cells live in the catalog, not the body ---- */
+    const widgets = ["cell:pulse", "cell:pulse_count", "cell:feedback", "cell:feedback_summary",
+      "cell:region_filter", "cell:filtered_orders"];
+    const beforeWidgets = await frame.evaluate(() => globalThis.DocEdit.serialize());
+    for (const widget of widgets) {
+      await frame.evaluate(() => {
+        const insert = [...document.querySelectorAll("#app-toolbar [data-menu]")]
+          .find((button) => /Insert/.test(button.textContent) && button.offsetParent);
+        insert?.click();
+        const trigger = [...document.querySelectorAll("[data-submenu-trigger]")]
+          .find((button) => /Notebook results/.test(button.textContent) && button.offsetParent);
+        trigger?.click();
+      });
+      await frame.locator(`[data-plugin-choice="${widget}"]:visible`).click();
+      await frame.waitForFunction(
+        (key) => document.querySelector(`[data-marimo-slot="${key}"]`)?.getAttribute("data-marimo-state") === "live",
+        widget, {timeout: 25_000});
+    }
+    await frame.locator('marimo-cell[name="pulse"] button').first().click();
+    await frame.waitForFunction(
+      () => /1 pulse/.test(document.querySelector('marimo-cell[name="pulse_count"]')?.textContent || ""),
+      null, {timeout: 10_000}).catch(() => {});
+    const pulse = await frame.evaluate(() => document.querySelector('marimo-cell[name="pulse_count"]')?.textContent?.trim() || "");
+    check("a button reruns the notebook", /1 pulse/.test(pulse), pulse);
+
+    const note = frame.locator('marimo-cell[name="feedback"] textarea').first();
+    if (await note.count()) await note.fill("Spotted in the demo");
+    const submit = frame.locator('marimo-cell[name="feedback"] button', {hasText: "Add note"}).first();
+    if (await submit.count()) await submit.click();
+    const submitted = frame.locator('marimo-cell[name="feedback_summary"]').getByText(/Spotted in the demo/).first();
+    await submitted.waitFor({timeout: 10_000}).catch(() => {});
+    const summaryText = await submitted.textContent().catch(() => "");
+    check("a form submits a value", Boolean(summaryText), (summaryText || "").slice(0, 80));
+
+    /* Put the body back so the demo is clean for the next run. */
+    await frame.evaluate(async (body) => {
+      await fetch(globalThis.DocEdit.body().save.url, {
+        method: "POST",
+        headers: {"content-type": "text/html; charset=utf-8"},
+        body,
+      });
+    }, beforeWidgets);
+  }
 }
 
 function report() {

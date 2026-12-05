@@ -1,36 +1,41 @@
 #!/usr/bin/env node
-/* tools/demo-marimo.mjs — a StandaloneHtml document whose blocks are live marimo results.
+/* tools/demo-marimo.mjs — a disposable Studio demo with a catalog and a save route.
  *
- *   npm run demo:marimo                     reader flavour (no editor), picker blocked by the frame
- *   npm run demo:marimo -- --trusted        the same page top-level: Edit prose → Save doc.json works
- *   npm run demo:marimo -- --mode=edit      a *draft*: the real editor over live results
- *   npm run demo:marimo -- --mode=comment   a *review*: comment mode, results still live
- *   npm run demo:marimo -- --no-serve       refresh the generated files and stop
+ *   npm run demo:marimo                 edit flavour, trusted, catalog, temp copy
+ *   npm run demo:marimo -- --open       the same, and open a browser
+ *   npm run demo:marimo -- --keep       keep the temp copy for debugging
  *
- * The demo is a real project, not a generated one:
+ * The demo is a *real* Studio runtime, but not the working tree:
  *
- *   demo/marimo/analysis.py                 the notebook
- *   demo/marimo/studio/analysis/report/     the view — doc.json, library.html, hosts.json,
- *                                           assets/, and the build inputs a provider reads
+ *   1. copy the notebook and the view into `.test-tmp/demo-marimo-<pid>/`;
+ *   2. build the edit-flavour page, and inject the Notebook results plugin into it;
+ *   3. `marimo-doc sync` writes the hidden catalog (one host per showable cell);
+ *   4. `marimo run` serves the view on a private port;
+ *   5. this process serves the public port, proxies Studio, and owns one route:
  *
- * This script refreshes what is *generated* (the page template, the library, the notebook's
- * vocabulary) and serves it. It never copies the authored files anywhere, so an edit saved
- * from the page lands on `doc.json` in this working tree and survives a restart.
+ *        POST /__demo/body   writes the view's body.html, then the page reloads
+ *
+ * The page is top-level (trusted runtime), so the same-origin POST works. Saving a body is
+ * a source edit: Studio rebuilds the view on the next request, and the catalog is already
+ * there, so a placed result needs no sync and no rebuild.
+ *
+ * Ctrl-C kills Studio and removes the temp copy. The checked-in demo tree is never
+ * touched — "reset" is the absence of a directory, not a cleanup command.
  */
 import fs from "node:fs";
 import path from "node:path";
 import {spawn, spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {injectPlugin} from "./inject-plugin.mjs";
+import {createDemoServer} from "./demo-server.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEMO = path.join(ROOT, "demo/marimo");
-const VIEW = path.join(DEMO, "studio/analysis/report");
 const PROVIDER = path.join(ROOT, "integrations/marimo");
-const TEMPLATE = path.join(ROOT, ".test-tmp/marimo-template");
+const PLUGIN_DIR = path.join(ROOT, "plugins/marimo");
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
-  /* Both `--mode edit` and `--mode=edit`: the second is what npm scripts tend to write. */
   const inline = args.find((arg) => arg.startsWith(`--${name}=`));
   if (inline) return inline.slice(name.length + 3);
   const at = args.indexOf(`--${name}`);
@@ -38,11 +43,16 @@ const flag = (name, fallback) => {
   const value = args[at + 1];
   return value && !value.startsWith("--") ? value : true;
 };
-const serve = !args.includes("--no-serve");
-const open = args.includes("--open");
-const trusted = args.includes("--trusted");
-const mode = String(flag("mode", "view"));
+
 const port = Number(flag("port", 8149));
+const studioPort = Number(flag("studio-port", port + 1));
+const mode = String(flag("mode", "edit"));
+const open = args.includes("--open");
+const keep = args.includes("--keep");
+const framed = args.includes("--framed");
+const trusted = !framed;
+const sync = !args.includes("--no-sync");
+const prepareOnly = args.includes("--prepare-only");
 
 if (!["view", "edit", "comment"].includes(mode)) {
   console.error(`demo:marimo: unknown --mode ${mode} (view, edit, comment)`);
@@ -53,29 +63,115 @@ const UV = process.env.UV || path.join(process.env.HOME || "", ".local/bin/uv");
 const UVX = process.env.UVX || path.join(process.env.HOME || "", ".local/bin/uvx");
 const ENV = {...process.env, PATH: `${path.dirname(UV)}:${process.env.PATH}`, UV};
 
+const TEMP = path.join(ROOT, `.test-tmp/demo-marimo-${process.pid}`);
+const VIEW = path.join(TEMP, "studio/analysis/report");
+const PUBLIC = `http://127.0.0.1:${port}/report/`;
+const STUDIO = `http://127.0.0.1:${studioPort}`;
+
+let studio = null;
+let server = null;
+let shuttingDown = false;
+
 function fail(message, hint) {
   console.error(`demo:marimo: ${message}`);
   if (hint) console.error(`  ${hint}`);
-  process.exit(1);
+  cleanup(1);
 }
 
-/* ---- 1. the page template -------------------------------------------------
-   The flavour is the mode: a reader, a draft, or a review. Asking this repository for it is
-   the point — the demo cannot drift from the document the runtime actually ships. */
+function rel(file) {
+  return path.relative(ROOT, file);
+}
+
+/* ---- 1. the disposable project ------------------------------------------- */
+
+function copyTree(from, to, skip = () => false) {
+  fs.mkdirSync(to, {recursive: true});
+  for (const entry of fs.readdirSync(from, {withFileTypes: true})) {
+    const source = path.join(from, entry.name);
+    const target = path.join(to, entry.name);
+    if (skip(source, entry)) continue;
+    if (entry.isDirectory()) copyTree(source, target, skip);
+    else if (entry.isFile()) fs.copyFileSync(source, target);
+  }
+}
+
+function prepare() {
+  /* A fresh directory every run. The previous one cannot exist (the pid is new), and a
+     crash leaves only a `.test-tmp` entry, never a changed source tree. */
+  fs.rmSync(TEMP, {recursive: true, force: true});
+  fs.mkdirSync(TEMP, {recursive: true});
+  fs.copyFileSync(path.join(DEMO, "analysis.py"), path.join(TEMP, "analysis.py"));
+  fs.copyFileSync(path.join(DEMO, "pyproject.toml"), path.join(TEMP, "pyproject.toml"));
+  copyTree(path.join(DEMO, "studio"), path.join(TEMP, "studio"), (source, entry) => {
+    const name = entry.name;
+    if (name === ".locks" || name === "__pycache__" || name === ".DS_Store") return true;
+    /* Generated by this script from the repository's own page. */
+    if (name === "runtime.html" || name === "viewer-template.json") return true;
+    return false;
+  });
+  console.log(`demo:marimo: temp project ${rel(TEMP)}`);
+}
+
+/* ---- 2. the page, with the catalog plugin -------------------------------- */
+
 function refreshTemplate() {
-  fs.rmSync(TEMPLATE, {recursive: true, force: true});
-  const result = spawnSync("node", ["build.mjs", "view", `--mode=${mode}`, `--out=${path.relative(ROOT, TEMPLATE)}`],
+  const templateDir = path.join(TEMP, "template");
+  fs.rmSync(templateDir, {recursive: true, force: true});
+  const result = spawnSync("node", ["build.mjs", "view", `--mode=${mode}`, `--out=${rel(templateDir)}`],
     {cwd: ROOT, stdio: "inherit"});
   if (result.status !== 0) fail("`node build.mjs view` failed", "run `npm run build` first if the source is inconsistent");
-  fs.copyFileSync(path.join(TEMPLATE, "viewer-template.html"), path.join(VIEW, "runtime.html"));
-  fs.copyFileSync(path.join(TEMPLATE, "viewer-template.json"), path.join(VIEW, "viewer-template.json"));
+  const page = withTabGuard(injectPlugin(
+    fs.readFileSync(path.join(templateDir, "viewer-template.html"), "utf8"),
+    {dir: PLUGIN_DIR},
+  ));
+  fs.writeFileSync(path.join(VIEW, "runtime.html"), page);
+  fs.copyFileSync(path.join(templateDir, "viewer-template.json"), path.join(VIEW, "viewer-template.json"));
 }
 
-/* ---- 2. sync --------------------------------------------------------------
-   Reads the notebook, writes `hosts.json`, regenerates `library.html` from the body. Runs in
-   the environment the server will use, so `marimo-studio` is the same one. */
-function sync() {
-  console.log("demo:marimo: syncing the notebook's vocabulary into the view");
+/**
+ * A stale tab is a view-session conflict, not a broken widget.
+ *
+ * Studio treats an out-of-date view client's value update as 409 Conflict. The demo is a
+ * single interactive view; a second tab, or a tab left open across a rebuild, is the
+ * common cause. Say so where the author is looking instead of only in the console.
+ */
+function withTabGuard(template) {
+  const script = `<script>
+  (() => {
+    const note = () => {
+      if (document.getElementById("demo-conflict")) return;
+      const bar = document.createElement("div");
+      bar.id = "demo-conflict";
+      bar.setAttribute("data-runtime", "ephemeral");
+      bar.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;max-width:380px;padding:10px 12px;border:1px solid #d4a72c;border-radius:10px;background:#fffbea;color:#3d2b00;font:12px/1.5 system-ui;box-shadow:0 8px 24px rgba(0,0,0,.15)";
+      bar.innerHTML = '<strong>This tab is out of date.</strong> Another tab has this demo open, or the view was rebuilt. <button type="button" style="font:inherit;margin-left:6px">Reload</button>';
+      bar.querySelector("button").addEventListener("click", () => location.reload());
+      document.body.append(bar);
+    };
+    const native = window.fetch;
+    window.fetch = async function (...args) {
+      const response = await native.apply(this, args);
+      const target = args[0];
+      const url = String(target && target.url ? target.url : target);
+      if (response.status === 409 && /\\/views\\/[^/]+\\/(values|outputs)/.test(url)) note();
+      return response;
+    };
+  })();
+  </script>
+`;
+  /* Never `replace("</body>")`: the bundle's own JavaScript contains that string in a
+     template literal, and replacing it there corrupts the document. Anchor on the real
+     bootstrap asset, or the last close tag. */
+  const anchor = template.indexOf('<!-- @asset id="bootstrap"');
+  if (anchor >= 0) return template.slice(0, anchor) + script + template.slice(anchor);
+  const close = template.lastIndexOf("</body>");
+  return close >= 0 ? template.slice(0, close) + script + template.slice(close) : template + script;
+}
+
+/* ---- 3. the catalog ------------------------------------------------------ */
+
+function syncCatalog() {
+  console.log("demo:marimo: syncing the notebook's catalog into the view");
   const result = spawnSync(UVX, [
     "--with", "marimo-studio",
     "--with", "marimo==0.25.2",
@@ -83,64 +179,165 @@ function sync() {
     "python", "-m", "marimo_doc", "sync",
     "--target", "analysis.py",
     "--view", "report",
-  ], {cwd: DEMO, stdio: "inherit", env: ENV});
-  if (result.status !== 0) fail("`marimo-doc sync` reported a problem", "fix the block it names, or run it by hand with --allow-missing");
+  ], {cwd: TEMP, stdio: "inherit", env: ENV});
+  if (result.status !== 0) fail("`marimo-doc sync` reported a problem", "fix the block it names, or start with --no-sync");
 }
 
-/* ---- 3. serve -------------------------------------------------------------
-   `marimo run` is the deployment the view was measured against: the notebook is in run mode,
-   so the document gets a session, and Studio builds the view on the first request. */
-function start() {
-  const child = spawn(UVX, [
+function writeSaveRoute() {
+  /* The only thing the demo adds to the authored view: where Save should write. The
+     provider carries `doc.json` into `#doc-data`, and `doc-edit.js` posts there. A framed
+     view is cross-origin, so its POST would be blocked: leave the picker/download path. */
+  const file = path.join(VIEW, "doc.json");
+  const meta = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (trusted) meta.save = {url: "/__demo/body"};
+  else delete meta.save;
+  fs.writeFileSync(file, JSON.stringify(meta, null, 2) + "\n");
+}
+
+/* ---- 4. Studio ----------------------------------------------------------- */
+
+async function waitFor(url, timeoutMs, accept = (response) => response.status < 500) {
+  const start = Date.now();
+  let last = "";
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const response = await fetch(url);
+      if (accept(response)) return response;
+      last = `HTTP ${response.status}`;
+    } catch (error) {
+      last = error?.message || "no response";
+    }
+    await new Promise((resolve) => setTimeout(resolve, 750));
+  }
+  throw new Error(`timed out waiting for ${url} (${last})`);
+}
+
+function startStudio() {
+  console.log(`demo:marimo: starting Studio on ${STUDIO}`);
+  studio = spawn(UVX, [
     "--with", "marimo-studio",
     "--with", "marimo==0.25.2",
     "--with-editable", PROVIDER,
     "marimo", "run", "analysis.py",
     "--no-token",
     "--headless",
-    "--port", String(port),
-  ], {cwd: DEMO, stdio: ["ignore", "pipe", "inherit"], env: ENV});
-
-  let announced = false;
-  child.stdout.on("data", (chunk) => {
-    process.stdout.write(chunk);
-    if (announced || !/URL:\s+http/.test(String(chunk))) return;
-    announced = true;
-    setTimeout(() => announce(`http://127.0.0.1:${port}/report/`), 1500);
+    "--port", String(studioPort),
+  ], {
+    cwd: TEMP,
+    stdio: ["ignore", "inherit", "inherit"],
+    env: trusted ? {...ENV, MARIMO_STUDIO_TRUSTED_SERVER_RUNTIME: "1"} : ENV,
   });
-  child.on("exit", (code) => {
-    if (code && code !== 0) fail(`marimo run exited with ${code}`);
+  studio.on("exit", (code) => {
+    if (shuttingDown) return;
+    console.error(`demo:marimo: Studio exited with ${code}`);
+    cleanup(code || 1);
   });
-  const stop = () => child.kill("SIGINT");
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
+}
 
-  function announce(url) {
-    const rel = (file) => path.relative(ROOT, path.join(VIEW, file));
-    const edit = mode === "view"
-      ? `  edit this:   ${rel("doc.json")}  — or press "Edit prose", then "Save doc.json"`
-      : mode === "edit"
-        ? "  a draft: the editor is live; results stay live and paginate around what you type"
-        : "  a review: comment mode over live results";
-    console.log(`
-  ── the document (${mode}${trusted ? ", trusted" : ""}) ────────────────────────────────
-  ${url}
+/* ---- 5. the public server: one save route, everything else proxied ------ */
 
-  ${rel("doc.json")}      prose + block order
-  ${rel("library.html")}  one host per result (generated)
-  ${rel("hosts.json")}    what the notebook can be asked for (generated)
-  ${path.relative(ROOT, path.join(DEMO, "analysis.py"))}     the notebook
-${edit}
-${trusted ? "" : "\n  (framed by Studio: the picker is blocked, so Save downloads doc.json.\n   Add --trusted to make the page top-level and write it in place.)\n"}
-  check it:   node demo/marimo/check.mjs --shots
-  capture it: node demo/marimo/snapshot.mjs
+function startServer() {
+  server = createDemoServer({
+    port,
+    studioPort,
+    view: VIEW,
+    mode,
+    trusted,
+    log: console,
+    onSave: ({target, body}) => {
+      console.log(`demo:marimo: saved ${rel(target)} (${body.length} bytes) — reloading`);
+    },
+  });
+  return server.listen().then(() => console.log(`demo:marimo: serving ${PUBLIC}`));
+}
+
+/* ---- 6. lifecycle -------------------------------------------------------- */
+
+function cleanup(code = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  if (server) {
+    try { server.close(); } catch { /* already closed */ }
+  }
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (keep) {
+      console.log(`demo:marimo: kept ${rel(TEMP)} (--keep)`);
+    } else {
+      try { fs.rmSync(TEMP, {recursive: true, force: true}); } catch (error) {
+        console.error(`demo:marimo: could not remove ${rel(TEMP)}: ${error.message}`);
+      }
+      console.log("demo:marimo: temp copy removed — demo/marimo is unchanged");
+    }
+    process.exit(code);
+  };
+
+  /* Let Studio finish its own shutdown before its working directory disappears. A hard
+     exit here is what produces a broken pipe on the way out. */
+  if (!studio || studio.exitCode != null) {
+    finish();
+    return;
+  }
+  studio.once("exit", finish);
+  try { studio.kill("SIGINT"); } catch { finish(); }
+  setTimeout(finish, 2500);
+}
+
+process.on("SIGINT", () => cleanup(0));
+process.on("SIGTERM", () => cleanup(0));
+process.on("exit", () => {
+  /* A crash still leaves the checked-in tree untouched; this only spares `.test-tmp`. */
+  if (shuttingDown || keep) return;
+  try { fs.rmSync(TEMP, {recursive: true, force: true}); } catch { /* best effort */ }
+});
+
+async function main() {
+  prepare();
+  refreshTemplate();
+  writeSaveRoute();
+  if (sync) syncCatalog();
+
+  if (prepareOnly) {
+    console.log(`demo:marimo: prepared ${rel(TEMP)} — plugin injected, catalog ${sync ? "synced" : "left as checked in"}`);
+    cleanup(0);
+    return;
+  }
+
+  startStudio();
+  try {
+    await waitFor(`${STUDIO}/`, 120_000);
+    const view = await waitFor(`${STUDIO}/report/`, 180_000);
+    if (view.status >= 400) {
+      const text = await view.text();
+      throw new Error(`the view returned HTTP ${view.status}\n${text.slice(0, 2000)}`);
+    }
+  } catch (error) {
+    fail(error.message, "Studio must build the view before the demo can serve it");
+  }
+
+  await startServer();
+  console.log(`
+  ── the demo (${mode}${trusted ? ", trusted" : ", framed"}, catalog, disposable) ──────────
+  ${PUBLIC}
+
+  ${rel(path.join(VIEW, "body.html"))}   the page's #content: prose + a slot per result
+  ${rel(path.join(VIEW, "library.html"))}  the catalog: every result the notebook can show
+  ${rel(path.join(TEMP, "analysis.py"))}   the notebook (a copy)
+
+  Add a result:    Insert → Notebook results → blocks, or a value as block/inline
+  Manage:          settings menu (gear) → Notebook results (remove, reorder, re-claim)
+  Save:            ⌘S / Save → POST /__demo/body → the page reloads the rebuilt view
+
+${trusted ? "" : "\n  (framed: the save POST is cross-origin, so Save downloads body.html.\n   Omit --framed for the write route.)\n"}
+  The demo writes only under .test-tmp/. Ctrl-C removes it; the checked-in demo is untouched.
 `);
-    if (open) spawnSync("open", [url], {stdio: "ignore"});
+  if (open) {
+    const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
+    spawnSync(command, [PUBLIC], {stdio: "ignore"});
   }
 }
 
-refreshTemplate();
-console.log(`demo:marimo: ${path.relative(ROOT, VIEW)} — ${mode} flavour`);
-if (!args.includes("--no-sync")) sync();
-if (!serve) process.exit(0);
-start();
+main();

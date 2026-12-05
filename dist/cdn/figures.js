@@ -1228,8 +1228,38 @@ export function createFigures(deps = {}) {
     scanTimer = setTimeout(scan, 80);
   }
 
+  function isHostUnit(node) {
+    return Boolean(node && node.matches && node.matches("[data-marimo-slot]"));
+  }
+
+  /* A widget is driven by the reader, not selected by the author. The host is same-document
+     content (unlike a figure's iframe), so a click inside it bubbles here; this is what
+     keeps a dropdown a dropdown and the block's frame a selection. */
+  const WIDGET = "button, input, select, textarea, a, [role='slider'], [role='button'], [contenteditable='true']";
+  const fromWidget = (target, slot) => {
+    const widget = target && target.closest && target.closest(WIDGET);
+    /* `#content` is contenteditable, so every click has an editable ancestor. The question
+       is whether the control is *inside the result*, not above it. */
+    return Boolean(widget && widget !== content && slot.contains(widget));
+  };
+
+  /* A host has no iframe to swallow clicks the way a figure does, so the block selects
+     from its frame — the outer few pixels — not from the interior where the result lives.
+     An inline value is too small to have a frame: Alt-click is its selection gesture. */
+  const onUnitEdge = (slot, event) => {
+    if (slot.parentElement !== content) return event.altKey;
+    const rect = slot.getBoundingClientRect();
+    const edge = 6;
+    return event.clientX <= rect.left + edge
+      || event.clientX >= rect.right - edge
+      || event.clientY <= rect.top + edge
+      || event.clientY >= rect.bottom - edge;
+  };
+
   function positionTools(figure) {
     if (!tools || !figure) return;
+    const host = isHostUnit(figure);
+    tools.dataset.unit = host ? "host" : "figure";
     const rect = figure.getBoundingClientRect();
     const toolbar = document.getElementById("app-toolbar");
     const toolbarBottom = toolbar ? toolbar.getBoundingClientRect().bottom : 0;
@@ -1247,11 +1277,11 @@ export function createFigures(deps = {}) {
     tools.style.left = `${Math.max(pad, Math.min(window.innerWidth - width - pad, rect.right - width))}px`;
     tools.style.top = `${Math.min(maxTop, Math.max(minTop, rect.top + 6))}px`;
 
-    if (toolsW) {
+    if (toolsW && !host) {
       const w = parseFloat(figure.dataset.w || figure.dataset.scale) || 1;
       toolsW.textContent = `${Math.round(w * 100)}%`;
     }
-    if (toolsH) {
+    if (toolsH && !host) {
       const h = figure.dataset.h;
       toolsH.textContent = h === "auto" ? "auto" : `${Math.round((parseFloat(h) || 0.72) * 100)}%`;
     }
@@ -1307,6 +1337,16 @@ export function createFigures(deps = {}) {
 
   function remove(figure) {
     if (!figure) return;
+    /* A notebook result is not ours to unmount: the host belongs to Studio. The editor's
+       removal parks it in the library and writes one history entry, exactly as deleting a
+       block does. The same gesture, a different owner. */
+    if (isHostUnit(figure)) {
+      const editing = editor();
+      if (figure.parentElement === content) editing?.removeBlock(figure);
+      else editing?.removeInline(figure);
+      if (selected === figure) select(null);
+      return;
+    }
     unmount(figure);
     figure.remove();
     select(null);
@@ -1555,6 +1595,16 @@ export function createFigures(deps = {}) {
       /* Selection is an editing affordance. A review copy's text is locked, and a
          viewer's has no tools to offer: only the editor selects a figure. */
       if (mode !== "edit") return;
+      const slot = event.target.closest && event.target.closest("[data-marimo-slot]");
+      if (slot && content.contains(slot)) {
+        if (!fromWidget(event.target, slot) && onUnitEdge(slot, event)) {
+          select(slot);
+          return;
+        }
+        /* Inside the result, or a control: use the notebook, not the selection. */
+        select(null);
+        return;
+      }
       const figure = event.target.closest && event.target.closest("figure.figure");
       if (figure && content.contains(figure)) {
         select(figure);

@@ -76,12 +76,12 @@ export async function createWhiteboard(deps = {}) {
 | `host.manifest()` | the document's own manifest |
 
 Capabilities today: `figures` (`insertHTML`, `scan`, `usage`), `editor` (`insertBlock`,
-`insertInline`, `exec`, `setBlock`, `blockAt`), `pagination` (`defineBlock`, `strategy`),
-`status` (`refresh`, `markDirty`), `hosts` (`scan`, `usage`, `diagnostics`,
-`libraryMarkup` — a document's notebook results, read-only), and `settings` (`open({tab})` —
-the host's own Document settings sheet, which is where a runtime update lives). A capability
-exists only when the module providing it was built — a view-mode document has no `editor`
-and no `settings`.
+`insertInline`, `moveBlock`, `removeBlock`, `removeInline`, `exec`, `setBlock`, `blockAt`), `pagination`
+(`defineBlock`, `strategy`), `status` (`refresh`, `markDirty`), `hosts` (`scan`, `usage`,
+`diagnostics`, `available`, `libraryMarkup` — a document's notebook results and the catalog
+of results it has not placed), and `settings` (`open({tab})` — the host's own Document
+settings sheet, which is where a runtime update lives). A capability exists only when the
+module providing it was built — a view-mode document has no `editor` and no `settings`.
 
 `insertBlock()` leaves a text block below the atomic block it inserted (a contenteditable
 region cannot hold a caret inside `contenteditable="false"` content), reusing the block
@@ -125,6 +125,7 @@ plugin cannot add a menu item that is not in its declaration.
 "contributes": {
   "insert":  [{ "id": "board", "label": "Whiteboard", "island": "sealed" }],
   "inline":  [{ "id": "citation", "label": "Citation…" }],
+  "menu":    [{ "id": "results", "label": "Notebook results" }],
   "export":  [{ "id": "png", "label": "Whiteboard as PNG…" }],
   "panel":   [{ "id": "inspector", "label": "Board inspector" }],
   "command": [{ "id": "clear", "label": "Clear all boards" }]
@@ -135,6 +136,7 @@ plugin cannot add a menu item that is not in its declaration.
 |---|---|---|
 | `insert` | `insert[id](ctx) → {html, caption?, island?, assets?, exports?, width?, height?}` | inserts a figure, writes the pin into the store |
 | `inline` | `inline[id](ctx) → void` | closes the menu and calls you; **you** insert with `editor.insertInline()` |
+| `menu` | `menu[id]() → {items, select(choice)}` | renders a submenu in the Insert menu; asks for the rows when it opens |
 | `export` | `export[id]() → {name, mime, text \| bytes}` | builds the Blob and the download |
 | `panel` | `panel[id](body)` | creates a modal dialog and hands you an empty body |
 | `command` | `command[id]()` | runs it; you act through capabilities |
@@ -146,7 +148,7 @@ means — so the host closes the menu and hands over, and the plugin inserts thr
 `editor.insertInline()`. A citation belongs in the second group; so would a date chip or an
 inline formula.
 
-Contributions that only exist as UI (`insert`, `inline`, `export`, `panel`, `command`) make the
+Contributions that only exist as UI (`insert`, `inline`, `menu`, `export`, `panel`, `command`) make the
 plugin **build at boot** in an editor — a menu entry cannot be lazy. A plugin that only
 contributes a runtime waits for a figure to ask.
 
@@ -158,6 +160,33 @@ the host builds the Blob, so the plugin never touches a download anchor.
 A contribution returns **one** file. If a target needs companions — a `.typ` that references
 `fig-01.png` — say so and refuse, or produce a format that embeds them. There is no archive
 step for a plugin to borrow.
+
+### `menu`: a list that is a question, not a declaration
+
+`insert` and `inline` are fixed rows in the Insert menu. A catalogue is not: which results
+are still available changes as the author places them. A `menu` contribution is a submenu
+whose rows are asked for when it opens:
+
+```js
+// activate(host) returns
+menu: {
+  results: () => ({
+    items: [
+      { type: "label", label: "Insert" },
+      { id: "cell:chart", label: "Chart" },
+      { type: "sep" },
+      { id: "value:summary.orders", label: "Orders (inline)" },
+    ],
+    select: (choice) => { /* editor.insertBlock or editor.insertInline */ },
+  }),
+}
+```
+
+The host owns the box, the chevron and the positioning; the plugin owns the rows and the
+action. `items` may contain `{type: "label"}`, `{type: "sep"}`, or `{id, label, disabled}`.
+The submenu is filled on `pointerenter` and again on `click`, before the toolbar positions it,
+so a list that changed while the menu was closed is current when it opens. `select()` may be
+async; a throw becomes the plugin's normal refusal card.
 
 **A note on text assets.** There is no way to pin a file that is *data*: a `js` asset is
 evaluated (so a Lua filter in a `js` slot fails to parse), and `bin` is the only kind that is
@@ -432,7 +461,7 @@ change; a plugin that wants to survive that should declare the version it was wr
 | 1 | the table above minus the last two rows: `figures`, `editor.insertBlock`, `status` |
 | 2 | `editor.insertInline`, `pagination.defineBlock`, the `inline` contribution kind, `host.on("restore")`, `data-atomic`, and the `data-plugin-style` rule |
 | 3 | an `insert` contribution states its own `width`/`height` and its `exports`; the `compute` island profile; `figure-export` (a figure draws its own vector export) |
-| 4 | the `hosts` capability: `scan`, `usage`, `diagnostics`, `libraryMarkup` — a document's notebook results, for a panel that reports them. It cannot *add* one: a host is a build-time site, so there is no insert contribution for it |
+| 4 | the `hosts` capability: `scan`, `usage`, `diagnostics`, `available`, `libraryMarkup` — a document's notebook results, and the catalog of results it has not placed. `available` lets a panel place a result the notebook already has; it still cannot invent one: a host is a build-time site |
 
 A plugin that inserts inline content must declare `2`: on an older host it would activate and
 then fail halfway through an insertion, which is precisely what the field prevents.

@@ -705,6 +705,7 @@ export function createEditor(deps = {}) {
          The snapshot keeps the slot and drops the tenant; `restore()` re-attaches the
          same node. */
       clone.querySelectorAll("[data-marimo-host]").forEach((n) => n.remove());
+      clone.querySelectorAll("[data-marimo-slot][data-selected]").forEach((n) => n.removeAttribute("data-selected"));
       clone.querySelectorAll("figure.figure").forEach((n) => {
         n.removeAttribute("data-selected");
         n.removeAttribute("data-mounted");
@@ -907,6 +908,93 @@ export function createEditor(deps = {}) {
     if (select && node.nodeType === Node.ELEMENT_NODE) selectNode(node);
     pagination.schedule();
     return node;
+  }
+
+  /** The top-level block a node belongs to, or null for inline content. */
+  function movableBlock(node) {
+    const block = blockAt(node);
+    return block && block.parentElement === content ? block : null;
+  }
+
+  /**
+   * Move a top-level block one place up or down.
+   *
+   * The node is reparented, never rebuilt: a notebook result inside it is the session's
+   * element, and re-creating it is the one gesture Studio cannot survive. One history
+   * entry, the dirty flag and a re-plan are the editor's duties, so a plugin asks for
+   * this rather than moving siblings itself.
+   */
+  function moveBlock(node, offset) {
+    const block = movableBlock(node);
+    if (!block || !offset) return false;
+    const kids = [...content.children].filter((child) => !isSpacer(child));
+    const index = kids.indexOf(block);
+    const target = index + Math.sign(offset);
+    if (index < 0 || target < 0 || target >= kids.length) return false;
+    if (offset > 0) kids[target].after(block);
+    else kids[target].before(block);
+    flushTyping();
+    history.record();
+    status.markDirty();
+    pagination.schedule();
+    syncToolbar();
+    return true;
+  }
+
+  /**
+   * Remove a top-level block, returning any notebook hosts it held to the library.
+   * A deleted block unplaces a result; it never destroys one.
+   */
+  function removeBlock(node) {
+    const block = movableBlock(node);
+    if (!block) return false;
+    const hosts = deps.optional ? deps.optional("hosts")() : null;
+    hosts?.parkAll?.();
+    block.remove();
+    if (!content.querySelector(":scope > :not(.page-spacer)")) {
+      const paragraph = document.createElement("p");
+      paragraph.append(document.createElement("br"));
+      content.append(paragraph);
+    }
+    flushTyping();
+    history.record();
+    status.markDirty();
+    pagination.schedule();
+    hosts?.scan?.();
+    syncToolbar();
+    return true;
+  }
+
+  /**
+   * Remove an inline atomic (a `value:` slot) from the sentence it lives in.
+   *
+   * A block cannot express this: deleting the paragraph would take the sentence with it.
+   * The host inside the slot returns to the library, and an empty text node keeps the
+   * caret where the unit was.
+   */
+  function removeInline(node) {
+    const slot = node && node.closest ? node.closest("[data-marimo-slot]") : null;
+    if (!slot || !content.contains(slot) || slot.parentElement === content) return false;
+    const hosts = deps.optional ? deps.optional("hosts")() : null;
+    const host = slot.querySelector ? slot.querySelector("[data-marimo-host]") : null;
+    if (host) hosts?.park?.(host);
+    const text = document.createTextNode("");
+    slot.replaceWith(text);
+    const selection = window.getSelection();
+    if (selection) {
+      const range = document.createRange();
+      range.setStart(text, 0);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    flushTyping();
+    history.record();
+    status.markDirty();
+    pagination.schedule();
+    hosts?.scan?.();
+    syncToolbar();
+    return true;
   }
 
   /**
@@ -1947,14 +2035,14 @@ export function createEditor(deps = {}) {
     history.reset();
   }
 
-  const api = {init, exec, setBlock, setList, syncToolbar, setFontSize, openLink, remember, restore, history, blockAt, blockAtCaret, insertBlock, insertInline, insertTable, applyPage, pageState, themeWith};
+  const api = {init, exec, setBlock, setList, syncToolbar, setFontSize, openLink, remember, restore, history, blockAt, blockAtCaret, insertBlock, moveBlock, removeBlock, removeInline, insertInline, insertTable, applyPage, pageState, themeWith};
 
   /* What a plugin may use as `host.use("editor")`. Editing is the editor's: a plugin
      asks it to insert, not to write into #content itself. */
   const registry = env && env.StandaloneDoc;
   if (registry && typeof registry.provide === "function") {
     registry.provide("editor", {
-      insertBlock, insertInline, insertTable, exec, setBlock, blockAt,
+      insertBlock, insertInline, insertTable, moveBlock, removeBlock, removeInline, exec, setBlock, blockAt,
       /* Structural edits a plugin may need without writing into #content itself. */
       insertBlocks, normalize: () => normalizeContent(content), applyPage, pageState,
     });

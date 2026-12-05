@@ -9,8 +9,10 @@ Two rules decide everything below, and both come from the other side:
 - **A host is a build-time site.** Studio parses the view's source files, records one
   projection site per host, and stamps `data-marimo-studio-site` into the build snapshot.
   A host that page code invents has no site and is refused at runtime
-  (`projection-site-not-found`, "This section is unavailable."). Adding a result is an
-  edit to the view's source and a rebuild — never a toolbar action.
+  (`projection-site-not-found`, "This section is unavailable."). The document therefore
+  parks a host for **every** showable cell in its hidden library, so *placing* a result the
+  notebook already has is a toolbar action; adding a result the notebook does not have is
+  still an edit to the view's source and a rebuild.
 - **A host is moved, never re-created.** Studio resolves a host by its site id, so a clone
   *appears* to work and then stacks duplicate output on the next update. Everything in
   `src/hosts.js` follows from this: one move, one node, no `remove()`.
@@ -47,36 +49,58 @@ Two rules decide everything below, and both come from the other side:
 | element | contract |
 |---|---|
 | `#app-shell` | required by Studio; every host must be inside it. This document styles it `display: contents`, so the wrapper takes no box and the page's geometry is unchanged |
-| `#library` (id `marimo-library`) | inside the shell, outside `#content`, hidden. Hosts wait here. Its children are the document's results |
+| `#library` (id `marimo-library`) | inside the shell, outside `#content`, hidden. Hosts wait here. Its children are the **catalog**: every result the page may show, including ones no block names |
 | `[data-marimo-slot="<key>"]` | a block of the document. It receives the one host for `<key>`, and states what happened to it |
 
 Keys are Studio's vocabulary: `cell:<name>` (a whole cell, aliases included),
 `output:<variable>` (`<marimo-output value=…>`, optionally `accept="image/svg+xml image/png"`
 for a still image), and `value:<selector>` (`mo-value`, scalars and Arrow tables).
 
+The provider's `sync` writes the library from the notebook's vocabulary, not from the body:
+body keys first, then every showable cell the body does not name. A block added later names a
+host that is already in the page, so placing it is a move. `sync --minimal` writes only the
+body's keys for a view that wants to run nothing it does not show.
+
+A parked host is still a projection site: Studio resolves it on page open even though no
+block shows it. The catalog buys placement with that cost; the usual split is a `--minimal`
+reader (only what it shows) and a full-catalog draft (everything an author may place).
+
 A slot is an ordinary block to the planner: `div`/`figure` are `ATOMIC`, so a host is
 never cut in half, and one taller than a page keeps a page of its own. A slot also
 survives normalization (`authored` includes `data-marimo-slot`), because unwrapping it
 would lift the host out of the element its claim is recorded against.
 
+A placed result is also a **content unit** in the editor. Clicking the block's **frame** — the
+outer few pixels — selects it with the same tools as a figure; the interior and its widgets
+belong to the result, so a click there drives the notebook instead. An inline `value:` slot is
+too small to have a frame: **Alt-click** selects it. **Remove** asks the editor to remove the
+block (or `removeInline` for an inline value), which parks the host. The size controls are
+hidden: the notebook owns the result's size. A `value:` slot may be a block (`div`) or inline
+(`span`); both are the same host, placed differently.
+
 ## 2. What the runtime does (`src/hosts.js`)
 
 1. **claims** each slot once — the host moves from the library into the slot, and the
    library keeps an empty `<template data-marimo-placeholder="<key>">` in its place;
-2. **watches size** with one `ResizeObserver` — a resolved result changes height when its
+2. **reports what is still parked** — `available()` lists the hosts no slot claims, so an
+   authoring surface can offer them as results to place. A parked host is live and has a
+   projection site; placing it is a DOM move, not a build;
+3. **watches size** with one `ResizeObserver` — a resolved result changes height when its
    content arrives, when a control is used, and when a table is paged, and every one of
    those is a page plan that no longer describes the document;
-3. **states the condition in the block** — `pending` (`connecting`, `loading`, `stale`),
+4. **states the condition in the block** — `pending` (`connecting`, `loading`, `stale`),
    `live` (`ready`), `missing` (the target is gone from the notebook), `error` (with the
    host's `data-marimo-diagnostic-code`), or `unavailable` (nothing answered: a page with
    no kernel). The notice is `data-runtime="ephemeral"`, so a save never carries it;
-4. **survives undo** — `editor`'s snapshot keeps the slot and drops the host, and
+5. **survives undo** — `editor`'s snapshot keeps the slot and drops the host, and
    `restore()` parks every host in the library before replacing `#content` and re-claims
    the restored slots with the same nodes (`test/browser/hosts.spec.js`);
-5. **saves the authored file** — `session.strip()` removes `[data-marimo-host]`, restores
-   the placeholder templates into `#marimo-library`, and drops the slot's condition, so
-   what is written is the empty host Studio stamps at build. `session.problems()` refuses
-   a resolved host, a leftover site id, or a slot condition.
+6. **saves the authored file** — `session.strip()` removes `[data-marimo-host]`, restores
+   the placeholder templates into `#marimo-library`, and drops the slot's condition and its
+   fallback verdict, so what is written is the empty host Studio stamps at build.
+   `session.problems()` refuses a resolved host, a leftover site id, or a slot condition.
+   A view provider's `body.html` is the page's `#content`, so that same `strip()` *is* the
+   body serializer: the marimo writer calls it rather than re-implementing the rules.
 
 Print and `file://` need nothing extra: a live host is real DOM, so it prints as it
 renders, and a slot may carry an authored fallback — `<img data-marimo-snapshot>` inside
@@ -96,7 +120,8 @@ made of, and it is split so that only the Studio-facing part needs Studio:
 
 ```sh
 npm run view -- --out=.test-tmp/view      # the reader page, with two markers
-marimo-doc sync --target analysis.py      # hosts.json + library.html + every unknown slot
+marimo-doc sync --target analysis.py      # hosts.json + catalog library.html + every unknown slot
+marimo-doc sync --target analysis.py --minimal  # park only the body's hosts
 marimo-doc build --view studio/a/report --out build/    # assembled, no Studio, one file
 ```
 
@@ -138,7 +163,7 @@ project holds whichever one its `view.toml` is served with, as `runtime.html`.
 
 | mode | page | editing surface | save |
 |---|---|---|---|
-| `view` | reader (no editor) | prose layer (`doc-edit.js`) | **Save doc.json** — the body |
+| `view` | reader (no editor) | prose layer (`doc-edit.js`) | **Save body.html** — the body |
 | `edit` | the real editor | toolbar, undo, styles; results stay live | **the editor's Save** — the body |
 | `comment` | review mode (a read-only build) | comments; prose read-only | **Save body** — the body |
 
@@ -158,16 +183,19 @@ A body with `"edit": true` ships `doc-edit.js` and a `#doc-data` block. The auth
 prose and headings only — a result is `contenteditable=false`, because a keystroke inside a
 widget would be overwritten by the next update — and saves the body it was built from through
 the File System Access API, with a download fallback where the picker is blocked (Studio's
-framed view raises `SecurityError`; trusted mode does not). The save writes `doc.json`, a
-build input; Studio rebuilds on the next request, so the page says *reload to see it*.
+framed view raises `SecurityError`; trusted mode does not). When `doc.json` names a `save`
+route, the writer POSTs the body there instead and trusts the host's `{ok, reload}` reply; the
+demo's server owns such a route. Either way the source is `body.html`; Studio rebuilds on the
+next request, so the page says *reload to see it*.
 
 `DocEdit.serialize()` is a pure function of `#content` and is what the file gets: host blocks
 keep the fields the editor does not touch, matched by slot key.
 
 ## 7. What this document does not do
 
-- **insert a result** — a rebuild (see the rule above). A provider's `create()` writes one
-  host per `context.output_cells`; the plugin's panel reports what exists, it cannot add;
+- **invent a result** — a host the page creates has no projection site. The catalog lets an
+  author place any result the notebook **already has** (a DOM move, no rebuild); a *new*
+  notebook cell is still `sync` + a rebuild;
 - **talk to the notebook** — Studio's runtime does that. This side only moves nodes and
   reports state;
 - **repeat a result** — one host per cell or output target (`duplicate-cell-host`,
@@ -178,12 +206,14 @@ keep the fields the editor does not touch, matched by slot key.
 
 | file | role |
 |---|---|
-| `src/hosts.js` | the runtime above; capability `hosts` (`scan`, `usage`, `diagnostics`, `libraryMarkup`) |
-| `src/editor.js` | snapshot drops the tenant, restore re-attaches it, a slot is authored |
+| `src/hosts.js` | the runtime above; capability `hosts` (`scan`, `usage`, `diagnostics`, `available`, `libraryMarkup`) |
+| `src/editor.js` | snapshot drops the tenant, restore re-attaches it, a slot is authored; `moveBlock` / `removeBlock` / `removeInline` |
 | `src/session.js` | the save rules and their checks |
 | `src/page-styles.css` | shell, library, slot, notice, snapshot |
-| `plugins/marimo/` | the panel: what each block names, and what the session says about it |
+| `plugins/marimo/` | Insert → Notebook results (blocks and inline values), and the management panel (state, remove, reorder, re-claim) |
 | `integrations/marimo/` | the provider package, its CLI, and the editing layer |
-| `tools/demo-marimo.mjs`, `demo/marimo/` | the end-to-end demo: notebook, body, captures, checks |
-| `test/browser/hosts.spec.js` | the page's promises (move, resize, undo, save, failure, capture) |
+| `demo/marimo/studio/analysis/report/body.html` | the authored body — the page's `#content` |
+| `tools/demo-marimo.mjs`, `tools/demo-server.mjs`, `tools/inject-plugin.mjs` | the disposable demo: temp copy, proxy, `POST /__demo/body`, plugin injection |
+| `demo/marimo/` | the notebook, view, captures and the end-to-end check |
+| `test/browser/hosts.spec.js` | the page's promises (move, resize, undo, save, failure, capture, place/move/return) |
 | `test/browser/view-doc.spec.js` | the assembled document from `file://`, and the serializer |
