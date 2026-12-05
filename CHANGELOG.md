@@ -6,6 +6,13 @@ A document can now place live marimo notebook results beside its own prose, pagi
 styled by this runtime, and saved as the authored element rather than as a session's output.
 The notebook runs in marimo Studio; this side owns the document half.
 
+### Host API 5
+
+A document with notebook results exposes more than a diagnostic: `hosts.available()` lists the
+catalog it has not placed, `editor.moveBlock` / `removeBlock` / `removeInline` are the
+structural edits a panel may ask for, and `contributes.menu` is a live Insert submenu whose
+rows are asked for when it opens. `plugins/marimo` declares API 5.
+
 ### The hidden library is a catalog (place, reorder, remove)
 
 `marimo-doc sync` used to park exactly the hosts `body.html` named, which made every new
@@ -183,6 +190,35 @@ The body is now `body.html`: **the page's `#content`, verbatim**, one block per 
   and any rendered output, so a full-document copy carries the authored empty library.
 - Two toast specs waited for *a* toast rather than for its message, and failed on a loaded
   machine; they now wait for the state they assert.
+
+## v0.14.1 — 2026-12-05
+
+A figure used to arrive with a caption the importer invented from its filename, so every
+image started with text nobody wrote and the only way to have a bare figure was to delete
+it. A caption is now a choice made per figure, and the choice is a switch.
+
+### Added
+
+- **A caption switch in `#figure-tools`.** `Caption` (`aria-pressed`) adds a `<figcaption>`
+  to the selected figure and puts the caret in it, or switches it off again. Off is
+  `data-caption="off"` on the `<figure>`, not a deletion: the text stays in the file and
+  switching back on restores it, because a toggle that discarded what it toggled would be a
+  delete wearing a toggle's clothes.
+- **A figure arrives without a caption.** `insertFiles()` (drag, drop, paste, Import) builds
+  the figure bare — `defaultCaption()`, the filename-derived caption, is gone. A caption a
+  *caller* supplied still arrives shown: `insertHTML({caption})` is a plugin saying "this
+  figure has a caption", and the switch then hides it like any other.
+
+### Changed
+
+- **An empty caption is not content.** Switching off a caption that has no text removes it;
+  `prepareClone()` drops one left empty, so a saved file never carries a caption bar with
+  nothing in it; `buildStatic()` drops a switched-off or empty caption from the static copy
+  and falls back to the source's name for `alt` — a hidden `<figcaption>` is still visible to
+  pandoc's reader, so leaving it in would export the caption the author switched off.
+- **`sd-export.lua` no longer reports a caption-less figure as unknown.**
+  `unknown:figure-without-caption` was how a figure with no caption read as a lost export;
+  it is now an authored shape, and silence is the right report.
 
 ## v0.14.0 — 2026-11-26
 

@@ -2872,7 +2872,13 @@ async function cmdRelease({ version, dryRun = false } = {}) {
     : `node build.mjs purge   # prints the ${publishedPaths(manifest).length} paths for your host`}`);
   console.log(`  4. verify   node build.mjs verify-cdn --tag=${tag}`);
   console.log(`  5. open the tag's dist/slim.html from disk once — ready, 0 errors, only the CDN contacted`);
-  console.log(`  5. catalog  npm run catalog && git commit -am "chore(catalog): ${tag}'s entry now carries its date" && git push`);
+  console.log(`  6. catalog  npm run catalog && git commit -am "chore(catalog): ${tag}'s entry now carries its date" && git push`);
+  /* The step no script in either repository performs, and the one that decides whether a
+     *new* document ever runs this release: the library stamps its template from its own
+     pin. Printed last, because it is useless until the tag is pushed and verified. */
+  console.log(`  7. template cd ../standalone-site && npm run vendor -- --tag ${tag} && npm run ci,`);
+  console.log(`              then commit template.lock.json + public/_new.html, push, and npm run deploy`);
+  console.log(`              (no push, schedule or CI moves it — docs/RELEASING.md §6)`);
 }
 
 /* -------------------------------------------------------------------- cli */

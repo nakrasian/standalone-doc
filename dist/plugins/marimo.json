@@ -3,7 +3,7 @@
   "id": "marimo",
   "label": "Notebook hosts",
   "version": "0.3.0",
-  "api": 4,
+  "api": 5,
   "island": "sealed",
   "entry": "marimo",
   "about": "Place, reorder and remove the notebook results a Studio view parks in its hidden library. Available results and value: slots live in Insert → Notebook results; the panel reports state and removes placed blocks.",
@@ -20,7 +20,7 @@
         "*"
       ],
       "bytes": 14725,
-      "url": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/plugins/marimo/marimo.js",
+      "url": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/plugins/marimo/marimo.js",
       "integrity": "sha384-jIkkvyB1yHJwUcOtINJaoxo7qql6eOd5rfPTeKbhqpBbMpI1gX37N3wIZd1C/sUr",
       "factory": "createMarimo"
     }

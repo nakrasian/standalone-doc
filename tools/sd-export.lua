@@ -163,17 +163,18 @@ end
 -- The materializer leaves <figure><div class="figure-frame"><img></div><figcaption>.
 -- After Div unwraps .figure-frame, the Figure holds a Plain with one Image — which
 -- is the shape every writer expects. This pass only fixes what the *source* got
--- wrong: a missing caption, a data-URI src that no text target can use, an image
--- that is not first.
+-- wrong: a data-URI src that no text target can use, an image that is not first.
+-- (A caption is optional, so a `<figure>` without a `<figcaption>` is left alone.)
 local function Figure(el)
   local caption = el.caption
   if caption.long ~= nil and #pandoc.utils.blocks_to_inlines(caption.long) == 0 then
     caption.long = nil
   end
   local text = pandoc.utils.stringify(caption)
-  if text == "" then
-    bump(unknown, "figure-without-caption")
-  end
+  -- A caption is optional: the editor's figure tools add and hide one per figure, so a
+-- figure with no caption is an authored shape, not a construct this filter failed to
+-- understand. It used to be reported as `unknown:figure-without-caption`, which made
+-- every caption-less figure read as a lost export.
 
   -- Three writers want three shapes for one figure. docx and typst and latex all have
   -- a native figure (Word's Image Caption, typst's #figure, LaTeX's figure env), so

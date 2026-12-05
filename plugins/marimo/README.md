@@ -19,7 +19,7 @@ a **catalog** of the notebook's results.
 | contribution | `menu: results` (Notebook results in Insert), `panel: hosts`, `command: rescan` |
 | capability | `hosts` — `scan`, `usage`, `diagnostics`, `available`, `libraryMarkup` |
 | editor capability | `insertBlock`, `insertInline`, `moveBlock`, `removeBlock`, `removeInline` |
-| host api | `4` |
+| host api | `5` |
 | island | `sealed` (the panel is document-level chrome; it mounts no content) |
 
 ## Why a catalog makes placement possible

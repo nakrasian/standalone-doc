@@ -1,5 +1,7 @@
 # marimo-doc — a view whose page is a StandaloneHtml document
 
+*The end-to-end implementation map is [`docs/MARIMO.md`](../../docs/MARIMO.md).*
+
 A [marimo Studio](https://marimo-team.github.io/marimo-studio/how-studio-works) **view
 provider**. The notebook owns the computation; the view owns the document: prose, order, page
 geometry, and a slot for each result it wants to show. The page is assembled from a

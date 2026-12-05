@@ -461,7 +461,8 @@ change; a plugin that wants to survive that should declare the version it was wr
 | 1 | the table above minus the last two rows: `figures`, `editor.insertBlock`, `status` |
 | 2 | `editor.insertInline`, `pagination.defineBlock`, the `inline` contribution kind, `host.on("restore")`, `data-atomic`, and the `data-plugin-style` rule |
 | 3 | an `insert` contribution states its own `width`/`height` and its `exports`; the `compute` island profile; `figure-export` (a figure draws its own vector export) |
-| 4 | the `hosts` capability: `scan`, `usage`, `diagnostics`, `available`, `libraryMarkup` — a document's notebook results, and the catalog of results it has not placed. `available` lets a panel place a result the notebook already has; it still cannot invent one: a host is a build-time site |
+| 4 | the `hosts` capability: `scan`, `usage`, `diagnostics`, `libraryMarkup` — a document's notebook results, for a panel that reports them. It cannot *add* one: a host is a build-time site |
+| 5 | `hosts.available()` — the catalog of results the page has not placed; `editor.moveBlock` / `removeBlock` / `removeInline` — structural edits a panel may ask for; the `menu` contribution kind — a live Insert submenu whose rows are asked for when it opens |
 
 A plugin that inserts inline content must declare `2`: on an older host it would activate and
 then fail halfway through an insertion, which is precisely what the field prevents.

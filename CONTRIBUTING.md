@@ -196,6 +196,14 @@ A probe graduates in four steps: **open → answered → promoted → (shelved)*
 means the behaviour lands in `src/` *as a test*, not as pasted probe code. Probes are
 never deleted; they are marked `promoted` and kept as archaeology.
 
+## Releases
+
+`node build.mjs release x.y.z` prepares a release and refuses anything it cannot do safely.
+Everything after it — tag, push, purge, `verify-cdn`, the catalog's date, and moving the
+library's template pin — is `docs/RELEASING.md`. The pin move is the one step that decides
+whether new documents in the library ever run the release: nothing here, and nothing in the
+library's CI, performs it.
+
 ## Commits
 
 Small, single-purpose. Conventional-ish prefixes (`feat:`, `fix:`, `chore:`, `docs:`,

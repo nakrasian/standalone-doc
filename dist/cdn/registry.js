@@ -18,7 +18,7 @@ globalThis.StandaloneDoc = globalThis.StandaloneDoc || (function () {
      `exports` — the formats its island can hand back to an export itself. A host without
      them would insert the figure at the wrong aspect, widen its island to `sandboxed`, and
      silently rasterize what the plugin can draw as vector. */
-  const HOST_API = 4;
+  const HOST_API = 5;
   /* Capabilities other modules offer to plugins. A module puts itself in this table
      when it is built, so a plugin can only use what this document really has: a
      viewer has no editor, and a file with the toolbar absent has no menus. */

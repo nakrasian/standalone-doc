@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "source": {
-    "bytes": 911414
+    "bytes": 916983
   },
   "assets": [
     {
       "id": "page-styles",
       "kind": "css",
-      "bytes": 25823
+      "bytes": 26158
     },
     {
       "id": "toolbar-styles",
@@ -52,7 +52,7 @@
     {
       "id": "figure-tools",
       "kind": "html",
-      "bytes": 835
+      "bytes": 948
     },
     {
       "id": "registry",
@@ -122,7 +122,7 @@
     {
       "id": "figures",
       "kind": "js",
-      "bytes": 73574
+      "bytes": 77536
     },
     {
       "id": "policy",
@@ -147,7 +147,7 @@
     {
       "id": "export",
       "kind": "js",
-      "bytes": 48157
+      "bytes": 49316
     },
     {
       "id": "dialogs",
@@ -166,8 +166,8 @@
     }
   ],
   "flavors": {
-    "index.html": 911414,
-    "asset-bodies": 889358,
+    "index.html": 916983,
+    "asset-bodies": 894927,
     "markup-and-runtime": 22056,
     "dist/slim.html": 119761
   }

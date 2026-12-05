@@ -571,6 +571,11 @@
       background: #fffdf3;
     }
 
+    /* Switched off, not deleted: the text stays in the file so the toggle is reversible. */
+    figure.figure[data-caption="off"] figcaption {
+      display: none;
+    }
+
     figure.figure[data-missing] .figure-frame::after {
       content: "Figure source is missing from #figure-store";
       position: absolute;
@@ -624,6 +629,11 @@
       background: #eef1f6;
     }
 
+    #figure-tools button[aria-pressed="true"] {
+      background: #e7eefc;
+      color: #1c4fd6;
+    }
+
     #figure-tools .figure-dim {
       display: flex;
       align-items: center;
@@ -646,6 +656,7 @@
     }
 
     #figure-tools[data-unit="host"] .figure-dim,
+    #figure-tools[data-unit="host"] [data-figure-caption],
     #figure-tools[data-unit="host"] [data-figure-reset] {
       display: none;
     }
@@ -3238,6 +3249,7 @@
       <span class="figure-dim-value" data-figure-h-value>auto</span>
       <button data-figure-dim="h" data-figure-step="+" title="Taller figure">+</button>
     </span>
+    <button data-figure-caption aria-pressed="false" title="Show or hide this figure's caption">Caption</button>
     <button data-figure-reset title="Reset figure size">Fit</button>
     <button data-figure-remove title="Remove figure">Remove</button>
   </div>
@@ -3346,7 +3358,7 @@
   </dialog>
 
 <script id="doc-settings" type="application/json">{"schema":1,"mode":"edit","ui":"ribbon","editable":true,"toolbar":true,"saveThresholdBytes":2097152,"timeoutMs":8000,"capabilities":{"comments":"write"}}</script>
-<script id="asset-manifest" type="application/json">{"schema":1,"cdnBase":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn","assets":[{"id":"page-styles","kind":"css","role":"module","order":10,"mode":"inline","requiredBy":["*"],"bytes":22968,"label":"Page styles","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/page-styles.css","integrity":"sha384-A7oYT0nCRkkwibCE6+EFtVqr/HFLVSpNBIe7B20W/dr4SHD5hCs5Vus86pFlkMU3"},{"id":"toolbar-styles","kind":"css","role":"module","order":20,"mode":"inline","requiredBy":["edit"],"bytes":40605,"label":"Toolbar styles","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/toolbar-styles.css","integrity":"sha384-pWbfcpPABjqocJaJdC9kuu+bme6Gi1yfpf4Y3irjTl5O41YGJmu0d3UhkY0XeQ57"},{"id":"boot-ui-styles","kind":"css","role":"infra","order":25,"mode":"inline","requiredBy":["*"],"bytes":6279,"label":"Boot styles"},{"id":"sprite","kind":"html","role":"module","order":11,"mode":"inline","requiredBy":["edit"],"bytes":5260,"label":"Icons","open":"<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/sprite.html","integrity":"sha384-XCmIsZNTBnW63n4hiF3zpLGxLYV2BVUvGur1OoWu9spkf9JYEwkNB9fywCkAHVM5"},{"id":"toolbar-markup","kind":"html","role":"module","order":12,"mode":"inline","requiredBy":["edit"],"bytes":17473,"label":"Toolbar","open":"<header id=\"app-toolbar\" data-chrome contenteditable=\"false\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/toolbar-markup.html","integrity":"sha384-hOkQsLj6OiI7sAjUT66/bGNLAT+9kKwS6EMWP6e4S8YfoJ+OSxdSb7PovSwZuUcg"},{"id":"doc-bar-markup","kind":"html","role":"module","order":15,"mode":"online","requiredBy":["view","comment"],"bytes":2225,"label":"Document bar","open":"<header id=\"doc-bar\" data-chrome contenteditable=\"false\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/doc-bar-markup.html","integrity":"sha384-Th478i3L16/uh0zxZxu7qn9SFB2F6p1kQLaL8TIG+IgiKDNK/ohAyWDwMQpZJAJe"},{"id":"doc-bar-styles","kind":"css","role":"module","order":21,"mode":"online","requiredBy":["view","comment"],"bytes":7495,"label":"Document bar styles","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/doc-bar-styles.css","integrity":"sha384-ShaZCwYf3Dgsy9BF4Z/+CpGz2vnm6+k9f0RjsBjc7V+bZ0hy8LEVDM6l8ydkR4Rj"},{"id":"doc-bar","kind":"js","role":"module","order":92,"mode":"online","requiredBy":["view","comment"],"bytes":12295,"fragments":["doc-bar-markup","doc-bar-styles"],"label":"Document bar binding","deps":["pagination","zoom","figures","signals","session"],"optional":["comments"],"factory":"createDocBar","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/doc-bar.js","integrity":"sha384-XSd1tcaB/kkgYJSsn8UJHibkr9N5+a6VbJsBrUwZiU73/f9U8dWesgX2QmXDUj6y"},{"id":"comment-styles","kind":"css","role":"module","order":26,"mode":"inline","requiredBy":["*"],"bytes":6176,"capability":"comments","label":"Comment styles","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/comment-styles.css","integrity":"sha384-UFUmh4u1D9Gh08Vtq7TdtMZYzTG/Yb6zbKviVx3oDDHo9aI4Yn/CZLOpruMc/xMt"},{"id":"figure-tools","kind":"html","role":"module","order":13,"mode":"inline","requiredBy":["edit"],"bytes":780,"label":"Figure tools","open":"<div id=\"figure-tools\" data-chrome hidden contenteditable=\"false\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/figure-tools.html","integrity":"sha384-xXH43LRhsiCM68qNAOv+bvJnHC0+CCvZwJ58SG+edmAqCCP77AFRN3vuphIuaHs7"},{"id":"registry","kind":"js","role":"infra","order":5,"mode":"inline","requiredBy":["*"],"bytes":62315,"label":"Loader"},{"id":"boot-ui","kind":"js","role":"infra","order":6,"mode":"inline","requiredBy":["*"],"bytes":24352,"label":"Boot dialog"},{"id":"apply-settings","kind":"js","role":"module","order":7,"mode":"inline","requiredBy":["*"],"bytes":3841,"label":"Settings","factory":"createApplySettings","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/apply-settings.js","integrity":"sha384-HFxaNO0ZzZBt2+5gwVjUiNCpX4IZSZ1rF9n+iazxe0W/g/JGsov4AXAQflA3N9w4"},{"id":"session","kind":"js","role":"module","order":8,"mode":"inline","requiredBy":["*"],"bytes":10189,"label":"Session state","factory":"createSession","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/session.js","integrity":"sha384-2OR9PiMtFyTfQMas7ef+YZ6xyMWamnfxf0I9wqwetH8SBwuwRJB26ZfUIgfULXOE"},{"id":"signals","kind":"js","role":"module","order":30,"mode":"inline","requiredBy":["*"],"bytes":1435,"label":"Signals","factory":"createSignals","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/signals.js","integrity":"sha384-JJ/AM5Sltbc1jUnpK2lZ2jS3VbnfJJKeql/FfLYhn239Lr6jO7cpxBeSAR/3cLdA"},{"id":"zoom","kind":"js","role":"module","order":40,"mode":"inline","requiredBy":["*"],"bytes":4584,"label":"Zoom","factory":"createZoom","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/zoom.js","integrity":"sha384-Xji33x9qTPR4PMg4fp+iNoHh+tFF9ZIZg6RPG4PpkSEXKlUiEto/J4jGee4NSUy4"},{"id":"selection","kind":"js","role":"module","order":44,"mode":"inline","requiredBy":["*"],"bytes":7156,"label":"Selection","factory":"createSelection","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/selection.js","integrity":"sha384-3j1klMzR5FwiEDhlPnG/uiaX0SxEVNkSyZNjKZea4lDKgQj6qa3kVH6fc00XZfww"},{"id":"layout","kind":"js","role":"module","order":46,"mode":"inline","requiredBy":["*"],"bytes":3906,"label":"Layout geometry","deps":["zoom"],"factory":"createLayout","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/layout.js","integrity":"sha384-587h53rKX3c10za2GUrShsX9T81qdlbQKefm4ccHQcEGLj0oaFFXXLSA48sTgXjL"},{"id":"pagination","kind":"js","role":"module","order":50,"mode":"inline","requiredBy":["*"],"bytes":73654,"label":"Pagination","deps":["signals","zoom","layout","selection"],"factory":"createPagination","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/pagination.js","integrity":"sha384-nWflWFs5MgaXBQcq+KQH6hEH8jPMvcI6mEbl8HRY8YkGVbOMi35GL0APjGEHHMui"},{"id":"progress","kind":"js","role":"module","order":45,"mode":"inline","requiredBy":["edit"],"bytes":1660,"label":"Progress dialog","factory":"createProgress","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/progress.js","integrity":"sha384-wygdbMeT8kQwdc1v2VFko9lq73VK2wIjnXHntnJjbftcGfBJOg97ATijHP6fxgOI"},{"id":"status","kind":"js","role":"module","order":60,"mode":"inline","requiredBy":["edit"],"bytes":5865,"label":"Status line","deps":["signals","pagination"],"factory":"createStatus","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/status.js","integrity":"sha384-mpBMyxzkqNmIgtNGE1hqq1mtyo4ReAOPmuCBXKZt/Z8vMjvtiU3E/2PnD3N4wEc1"},{"id":"editor","kind":"js","role":"module","order":70,"mode":"inline","requiredBy":["edit"],"bytes":78995,"label":"Editor","deps":["signals","status","pagination","selection"],"late":["figures"],"optional":["hosts"],"factory":"createEditor","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/editor.js","integrity":"sha384-im5tsnl69MsrchYyXu3hJ4SDbVTa9xuJNBJw2T3AJvzCZau2TYNr8re4VP4/eZmp"},{"id":"comments","kind":"js","role":"module","order":76,"mode":"inline","requiredBy":["*"],"bytes":59350,"capability":"comments","label":"Comments","deps":["signals","pagination","layout","selection"],"optional":["status"],"factory":"createComments","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/comments.js","integrity":"sha384-aetSyOwsa8A2yodHWg9BQ+IQpwokMpvKZCRZ76qSNnbOV3irF3oc1GPV0uMDF9+o"},{"id":"figures","kind":"js","role":"module","order":80,"mode":"inline","requiredBy":["*"],"bytes":67892,"label":"Figures","deps":["signals","pagination"],"optional":["status","editor"],"factory":"createFigures","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/figures.js","integrity":"sha384-LP4pkayL9wvnqhWh9xAoqqyIkeSaQZKT0YR/oOX0l2XRqaODNxybkAHiFTAfMP7C"},{"id":"policy","kind":"js","role":"module","order":85,"mode":"inline","requiredBy":["edit"],"bytes":25965,"label":"Save policy","deps":["figures"],"factory":"createPolicy","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/policy.js","integrity":"sha384-sTx/KW3Hw3Esorz99Af2vDMnSKlkhPX3dlBaUf6obEsfiqnAf7uUxgjGjzTOpQEz"},{"id":"autosave","kind":"js","role":"module","order":88,"mode":"inline","requiredBy":["edit","comment"],"bytes":21797,"label":"Autosave","deps":["signals"],"optional":["status","toolbar","doc-bar"],"factory":"createAutosave","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/autosave.js","integrity":"sha384-Ozc7Nsfh0rzKEFySOrkJAQJnPKqIcBZ+JPBfBqrnMEQ79EHZU5PQEl/jlcw30rsV"},{"id":"toolbar","kind":"js","role":"module","order":90,"mode":"inline","requiredBy":["edit"],"bytes":94365,"fragments":["toolbar-markup","sprite","figure-tools","dialogs"],"label":"Toolbar binding","deps":["zoom","editor","figures","status","policy","session"],"late":["export"],"optional":["comments","plugins"],"factory":"createToolbar","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/toolbar.js","integrity":"sha384-1thMxwDKN8ceZcsCiuy6zbB/SNroznZyTt6abFbUsFlVDaMwlEh+nueMd5q8mNio"},{"id":"plugins","kind":"js","role":"module","order":95,"mode":"inline","requiredBy":["edit"],"bytes":65484,"critical":false,"fragments":["dialogs"],"label":"Plugins","deps":["signals","figures","status"],"factory":"createPlugins","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/plugins.js","integrity":"sha384-r6hZj5ozwnzylMMZw5BtQIxT1yV+wJEMdEzIewRF90kXMmZkFwCK50wMzO+WBQrC"},{"id":"export","kind":"js","role":"module","order":100,"mode":"inline","requiredBy":["edit"],"bytes":46210,"label":"Export","deps":["figures","toolbar","progress"],"factory":"createExport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/export.js","integrity":"sha384-DmrHzC/BJW7KYW4ShJPKqLYHsM3PmkNOVogxmSekRGnbJjfu/yY/LC5nh7hy/Hwq"},{"id":"dialogs","kind":"html","role":"module","order":14,"mode":"inline","requiredBy":["edit"],"bytes":16984,"label":"Dialogs","open":"<div id=\"dialogs\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/dialogs.html","integrity":"sha384-ASJe8KVVO7ahqHMEq2XWQFsGjFFKbt6x5ei+h08vNWEXAQwxZfiTFlCfgbykC7t7"},{"id":"hosts","kind":"js","role":"module","order":82,"mode":"inline","requiredBy":["*"],"bytes":19064,"label":"Notebook hosts","deps":["signals","pagination"],"optional":["status"],"factory":"createHosts","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.0/dist/cdn/hosts.js","integrity":"sha384-RArv0yE0WZssaViQUSf3qxOokZnRE1n2P5TyKdbbmehEsgZUUMjim3Y2aUwIQWUK"},{"id":"bootstrap","kind":"js","role":"infra","order":120,"mode":"inline","requiredBy":["*"],"bytes":283,"label":"Bootstrap"}],"catalog":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@main/dist/runtime.json","pluginIndex":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@main/dist/plugins/index.json"}</script>
+<script id="asset-manifest" type="application/json">{"schema":1,"cdnBase":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn","assets":[{"id":"page-styles","kind":"css","role":"module","order":10,"mode":"inline","requiredBy":["*"],"bytes":23267,"label":"Page styles","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/page-styles.css","integrity":"sha384-0ke/+N+uHMR8ORyVI+voUGv2qHVgbkOswwFtRAfm5n5e6hmary8FU7jcEn3xclQW"},{"id":"toolbar-styles","kind":"css","role":"module","order":20,"mode":"inline","requiredBy":["edit"],"bytes":40605,"label":"Toolbar styles","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/toolbar-styles.css","integrity":"sha384-pWbfcpPABjqocJaJdC9kuu+bme6Gi1yfpf4Y3irjTl5O41YGJmu0d3UhkY0XeQ57"},{"id":"boot-ui-styles","kind":"css","role":"infra","order":25,"mode":"inline","requiredBy":["*"],"bytes":6279,"label":"Boot styles"},{"id":"sprite","kind":"html","role":"module","order":11,"mode":"inline","requiredBy":["edit"],"bytes":5260,"label":"Icons","open":"<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/sprite.html","integrity":"sha384-XCmIsZNTBnW63n4hiF3zpLGxLYV2BVUvGur1OoWu9spkf9JYEwkNB9fywCkAHVM5"},{"id":"toolbar-markup","kind":"html","role":"module","order":12,"mode":"inline","requiredBy":["edit"],"bytes":17473,"label":"Toolbar","open":"<header id=\"app-toolbar\" data-chrome contenteditable=\"false\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/toolbar-markup.html","integrity":"sha384-hOkQsLj6OiI7sAjUT66/bGNLAT+9kKwS6EMWP6e4S8YfoJ+OSxdSb7PovSwZuUcg"},{"id":"doc-bar-markup","kind":"html","role":"module","order":15,"mode":"online","requiredBy":["view","comment"],"bytes":2225,"label":"Document bar","open":"<header id=\"doc-bar\" data-chrome contenteditable=\"false\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/doc-bar-markup.html","integrity":"sha384-Th478i3L16/uh0zxZxu7qn9SFB2F6p1kQLaL8TIG+IgiKDNK/ohAyWDwMQpZJAJe"},{"id":"doc-bar-styles","kind":"css","role":"module","order":21,"mode":"online","requiredBy":["view","comment"],"bytes":7495,"label":"Document bar styles","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/doc-bar-styles.css","integrity":"sha384-ShaZCwYf3Dgsy9BF4Z/+CpGz2vnm6+k9f0RjsBjc7V+bZ0hy8LEVDM6l8ydkR4Rj"},{"id":"doc-bar","kind":"js","role":"module","order":92,"mode":"online","requiredBy":["view","comment"],"bytes":12295,"fragments":["doc-bar-markup","doc-bar-styles"],"label":"Document bar binding","deps":["pagination","zoom","figures","signals","session"],"optional":["comments"],"factory":"createDocBar","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/doc-bar.js","integrity":"sha384-XSd1tcaB/kkgYJSsn8UJHibkr9N5+a6VbJsBrUwZiU73/f9U8dWesgX2QmXDUj6y"},{"id":"comment-styles","kind":"css","role":"module","order":26,"mode":"inline","requiredBy":["*"],"bytes":6176,"capability":"comments","label":"Comment styles","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/comment-styles.css","integrity":"sha384-UFUmh4u1D9Gh08Vtq7TdtMZYzTG/Yb6zbKviVx3oDDHo9aI4Yn/CZLOpruMc/xMt"},{"id":"figure-tools","kind":"html","role":"module","order":13,"mode":"inline","requiredBy":["edit"],"bytes":889,"label":"Figure tools","open":"<div id=\"figure-tools\" data-chrome hidden contenteditable=\"false\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/figure-tools.html","integrity":"sha384-+pp+8ktCog6hsrpilQn2YbHKcNfcqH8wk7aXn4F+4oBFR+Db9DWcvgRpyYowdu7u"},{"id":"registry","kind":"js","role":"infra","order":5,"mode":"inline","requiredBy":["*"],"bytes":62315,"label":"Loader"},{"id":"boot-ui","kind":"js","role":"infra","order":6,"mode":"inline","requiredBy":["*"],"bytes":24352,"label":"Boot dialog"},{"id":"apply-settings","kind":"js","role":"module","order":7,"mode":"inline","requiredBy":["*"],"bytes":3841,"label":"Settings","factory":"createApplySettings","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/apply-settings.js","integrity":"sha384-HFxaNO0ZzZBt2+5gwVjUiNCpX4IZSZ1rF9n+iazxe0W/g/JGsov4AXAQflA3N9w4"},{"id":"session","kind":"js","role":"module","order":8,"mode":"inline","requiredBy":["*"],"bytes":10189,"label":"Session state","factory":"createSession","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/session.js","integrity":"sha384-2OR9PiMtFyTfQMas7ef+YZ6xyMWamnfxf0I9wqwetH8SBwuwRJB26ZfUIgfULXOE"},{"id":"signals","kind":"js","role":"module","order":30,"mode":"inline","requiredBy":["*"],"bytes":1435,"label":"Signals","factory":"createSignals","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/signals.js","integrity":"sha384-JJ/AM5Sltbc1jUnpK2lZ2jS3VbnfJJKeql/FfLYhn239Lr6jO7cpxBeSAR/3cLdA"},{"id":"zoom","kind":"js","role":"module","order":40,"mode":"inline","requiredBy":["*"],"bytes":4584,"label":"Zoom","factory":"createZoom","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/zoom.js","integrity":"sha384-Xji33x9qTPR4PMg4fp+iNoHh+tFF9ZIZg6RPG4PpkSEXKlUiEto/J4jGee4NSUy4"},{"id":"selection","kind":"js","role":"module","order":44,"mode":"inline","requiredBy":["*"],"bytes":7156,"label":"Selection","factory":"createSelection","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/selection.js","integrity":"sha384-3j1klMzR5FwiEDhlPnG/uiaX0SxEVNkSyZNjKZea4lDKgQj6qa3kVH6fc00XZfww"},{"id":"layout","kind":"js","role":"module","order":46,"mode":"inline","requiredBy":["*"],"bytes":3906,"label":"Layout geometry","deps":["zoom"],"factory":"createLayout","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/layout.js","integrity":"sha384-587h53rKX3c10za2GUrShsX9T81qdlbQKefm4ccHQcEGLj0oaFFXXLSA48sTgXjL"},{"id":"pagination","kind":"js","role":"module","order":50,"mode":"inline","requiredBy":["*"],"bytes":73654,"label":"Pagination","deps":["signals","zoom","layout","selection"],"factory":"createPagination","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/pagination.js","integrity":"sha384-nWflWFs5MgaXBQcq+KQH6hEH8jPMvcI6mEbl8HRY8YkGVbOMi35GL0APjGEHHMui"},{"id":"progress","kind":"js","role":"module","order":45,"mode":"inline","requiredBy":["edit"],"bytes":1660,"label":"Progress dialog","factory":"createProgress","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/progress.js","integrity":"sha384-wygdbMeT8kQwdc1v2VFko9lq73VK2wIjnXHntnJjbftcGfBJOg97ATijHP6fxgOI"},{"id":"status","kind":"js","role":"module","order":60,"mode":"inline","requiredBy":["edit"],"bytes":5865,"label":"Status line","deps":["signals","pagination"],"factory":"createStatus","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/status.js","integrity":"sha384-mpBMyxzkqNmIgtNGE1hqq1mtyo4ReAOPmuCBXKZt/Z8vMjvtiU3E/2PnD3N4wEc1"},{"id":"editor","kind":"js","role":"module","order":70,"mode":"inline","requiredBy":["edit"],"bytes":78995,"label":"Editor","deps":["signals","status","pagination","selection"],"late":["figures"],"optional":["hosts"],"factory":"createEditor","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/editor.js","integrity":"sha384-im5tsnl69MsrchYyXu3hJ4SDbVTa9xuJNBJw2T3AJvzCZau2TYNr8re4VP4/eZmp"},{"id":"comments","kind":"js","role":"module","order":76,"mode":"inline","requiredBy":["*"],"bytes":59350,"capability":"comments","label":"Comments","deps":["signals","pagination","layout","selection"],"optional":["status"],"factory":"createComments","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/comments.js","integrity":"sha384-aetSyOwsa8A2yodHWg9BQ+IQpwokMpvKZCRZ76qSNnbOV3irF3oc1GPV0uMDF9+o"},{"id":"figures","kind":"js","role":"module","order":80,"mode":"inline","requiredBy":["*"],"bytes":71506,"label":"Figures","deps":["signals","pagination"],"optional":["status","editor"],"factory":"createFigures","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/figures.js","integrity":"sha384-gpZNKTyR2ca+/mH+tp/zCT353S++creTS9lOaEBjcCjC3iHaWDu50mv6ZpYKMzpX"},{"id":"policy","kind":"js","role":"module","order":85,"mode":"inline","requiredBy":["edit"],"bytes":25965,"label":"Save policy","deps":["figures"],"factory":"createPolicy","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/policy.js","integrity":"sha384-sTx/KW3Hw3Esorz99Af2vDMnSKlkhPX3dlBaUf6obEsfiqnAf7uUxgjGjzTOpQEz"},{"id":"autosave","kind":"js","role":"module","order":88,"mode":"inline","requiredBy":["edit","comment"],"bytes":21797,"label":"Autosave","deps":["signals"],"optional":["status","toolbar","doc-bar"],"factory":"createAutosave","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/autosave.js","integrity":"sha384-Ozc7Nsfh0rzKEFySOrkJAQJnPKqIcBZ+JPBfBqrnMEQ79EHZU5PQEl/jlcw30rsV"},{"id":"toolbar","kind":"js","role":"module","order":90,"mode":"inline","requiredBy":["edit"],"bytes":94365,"fragments":["toolbar-markup","sprite","figure-tools","dialogs"],"label":"Toolbar binding","deps":["zoom","editor","figures","status","policy","session"],"late":["export"],"optional":["comments","plugins"],"factory":"createToolbar","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/toolbar.js","integrity":"sha384-1thMxwDKN8ceZcsCiuy6zbB/SNroznZyTt6abFbUsFlVDaMwlEh+nueMd5q8mNio"},{"id":"plugins","kind":"js","role":"module","order":95,"mode":"inline","requiredBy":["edit"],"bytes":65484,"critical":false,"fragments":["dialogs"],"label":"Plugins","deps":["signals","figures","status"],"factory":"createPlugins","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/plugins.js","integrity":"sha384-r6hZj5ozwnzylMMZw5BtQIxT1yV+wJEMdEzIewRF90kXMmZkFwCK50wMzO+WBQrC"},{"id":"export","kind":"js","role":"module","order":100,"mode":"inline","requiredBy":["edit"],"bytes":47293,"label":"Export","deps":["figures","toolbar","progress"],"factory":"createExport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/export.js","integrity":"sha384-1QTxOOP7093WkVY0WLvQIOQgAPve1JFK+0i8CnAbS0jGs8QKKIPiSQ5WMGgBj4Z6"},{"id":"dialogs","kind":"html","role":"module","order":14,"mode":"inline","requiredBy":["edit"],"bytes":16984,"label":"Dialogs","open":"<div id=\"dialogs\">","insert":"before:#viewport","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/dialogs.html","integrity":"sha384-ASJe8KVVO7ahqHMEq2XWQFsGjFFKbt6x5ei+h08vNWEXAQwxZfiTFlCfgbykC7t7"},{"id":"hosts","kind":"js","role":"module","order":82,"mode":"inline","requiredBy":["*"],"bytes":19064,"label":"Notebook hosts","deps":["signals","pagination"],"optional":["status"],"factory":"createHosts","url":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.14.1/dist/cdn/hosts.js","integrity":"sha384-RArv0yE0WZssaViQUSf3qxOokZnRE1n2P5TyKdbbmehEsgZUUMjim3Y2aUwIQWUK"},{"id":"bootstrap","kind":"js","role":"infra","order":120,"mode":"inline","requiredBy":["*"],"bytes":283,"label":"Bootstrap"}],"catalog":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@main/dist/runtime.json","pluginIndex":"https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@main/dist/plugins/index.json"}</script>
 <!-- @asset id="registry" kind="js" order="5" -->
   <script id="registry">
     /* The container: the only global. Assets register their factory (inline) or are
@@ -3369,7 +3381,7 @@
          `exports` — the formats its island can hand back to an export itself. A host without
          them would insert the figure at the wrong aspect, widen its island to `sandboxed`, and
          silently rasterize what the plugin can draw as vector. */
-      const HOST_API = 4;
+      const HOST_API = 5;
       /* Capabilities other modules offer to plugins. A module puts itself in this table
          when it is built, so a plugin can only use what this document really has: a
          viewer has no editor, and a file with the toolbar absent has no menus. */
@@ -12186,9 +12198,31 @@
         return entry;
       }
 
-      function defaultCaption(entry) {
-        const base = (entry.name || "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
-        return base || (entry.kind === "image" ? "Image" : "Figure");
+      /* ---- captions ------------------------------------------------------
+         A caption is *optional*, and absent is the default: an image arrives as an image,
+         with no invented caption strip to delete. `#figure-tools` carries one switch, so
+         the author turns a caption on per figure rather than the importer guessing.
+
+         The switch is reversible. `data-caption="off"` hides a caption without losing its
+         text, because a toggle that discarded what it toggled would be a delete wearing a
+         toggle's clothes. An *empty* caption is not a caption, though: there is nothing to
+         keep, so switching one off removes it (and `prepareClone()` drops one left empty,
+         so a saved file never carries a caption bar with no caption in it). */
+      function captionOf(figure) {
+        if (!figure) return null;
+        for (const child of figure.children) if (child.localName === "figcaption") return child;
+        return null;
+      }
+
+      function captionShown(figure) {
+        return Boolean(captionOf(figure)) && figure.getAttribute("data-caption") !== "off";
+      }
+
+      function makeCaption(text) {
+        const caption = document.createElement("figcaption");
+        caption.setAttribute("contenteditable", "true");
+        if (text) caption.textContent = text;
+        return caption;
       }
 
       /** The container a figure mounts into, created on demand.
@@ -12209,7 +12243,7 @@
         return frame;
       }
 
-      function createFigure(entry) {
+      function createFigure(entry, {caption: captionText = null} = {}) {
         const figure = document.createElement("figure");
         figure.className = "figure";
         figure.dataset.figureId = entry.id;
@@ -12238,11 +12272,9 @@
         }
 
         ensureFrame(figure);
-        const caption = document.createElement("figcaption");
-        caption.setAttribute("contenteditable", "true");
-        caption.textContent = defaultCaption(entry);
-
-        figure.append(caption);
+        /* Only a caption the caller *supplied* becomes one — a plugin's insert contribution
+           states its own caption; everything else starts bare. */
+        if (captionText) figure.append(makeCaption(captionText));
         return figure;
       }
 
@@ -12443,7 +12475,12 @@
         if (entry.kind === "image") {
           const img = new Image();
           img.decoding = "async";
-          img.alt = (figure.querySelector("figcaption")?.textContent || entry.name || "").trim();
+          /* The caption describes the image *when it is shown*; a switched-off caption is
+             not a description the reader has, so the source's name stands in. */
+          const shownCaption = captionShown(figure)
+            ? (captionOf(figure).textContent || "").trim()
+            : "";
+          img.alt = shownCaption || entry.name || "";
           img.src = entry.src;
           frame.append(img);
         } else if (entry.kind === "html") {
@@ -12863,6 +12900,8 @@
           const h = figure.dataset.h;
           toolsH.textContent = h === "auto" ? "auto" : `${Math.round((parseFloat(h) || 0.72) * 100)}%`;
         }
+        const captionButton = tools.querySelector("[data-figure-caption]");
+        if (captionButton) captionButton.setAttribute("aria-pressed", String(captionShown(figure)));
       }
 
       function select(figure) {
@@ -12911,6 +12950,59 @@
         const height = kind === "media" && entry && entry.media === "audio" ? "auto" : defaults.h;
         setDimension(figure, "w", defaults.w);
         setDimension(figure, "h", height);
+      }
+
+      /* The caption switch. `focus` is what makes the button usable: the new caption is
+         empty, so the caret has to land in it or the author has to click twice. */
+      function showCaption(figure, {focus = false} = {}) {
+        if (!figure) return null;
+        let caption = captionOf(figure);
+        if (!caption) {
+          caption = makeCaption("");
+          figure.append(caption);
+        }
+        figure.removeAttribute("data-caption");
+        if (focus) {
+          caption.focus();
+          const range = document.createRange();
+          range.selectNodeContents(caption);
+          range.collapse(false);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        afterCaptionChange(figure);
+        return caption;
+      }
+
+      function hideCaption(figure) {
+        if (!figure) return;
+        const caption = captionOf(figure);
+        if (!caption) return;
+        if (caption.textContent.trim()) {
+          figure.setAttribute("data-caption", "off");
+        } else {
+          caption.remove();
+          figure.removeAttribute("data-caption");
+        }
+        afterCaptionChange(figure);
+      }
+
+      function toggleCaption(figure) {
+        if (!figure) return false;
+        if (captionShown(figure)) {
+          hideCaption(figure);
+          return false;
+        }
+        showCaption(figure, {focus: true});
+        return true;
+      }
+
+      function afterCaptionChange(figure) {
+        if (selected === figure) positionTools(figure);
+        editor()?.history.record();
+        status()?.markDirty();
+        pagination.schedule();
       }
 
       function remove(figure) {
@@ -12988,7 +13080,7 @@
         }
         store.figures[entry.id] = entry;
         syncStore();
-        const figure = createFigure(entry);
+        const figure = createFigure(entry, {caption: caption || null});
         /* Before the insertion, so the first history entry already holds the final geometry. */
         if (width != null || height != null) {
           const w = dimensionOf(width, DEFAULT_SIZE.html.w);
@@ -13023,6 +13115,14 @@
           figure.removeAttribute("data-plugin-state");
           /* Derived from the store entry, so the file never carries it. */
           figure.removeAttribute("data-trusted");
+          /* A caption left empty (or left switched on and never typed into) is not content:
+             the placeholder is an invitation, not a caption. Dropping it here means a saved
+             file carries no empty caption bar and an export cannot report one as lost. */
+          const caption = captionOf(figure);
+          if (caption && !caption.textContent.trim()) {
+            caption.remove();
+            figure.removeAttribute("data-caption");
+          }
         });
         const out = {version: VERSION, figures: {}};
         const add = (id) => {
@@ -13205,6 +13305,10 @@
               resetSize(selected);
               return;
             }
+            if (button.hasAttribute("data-figure-caption")) {
+              toggleCaption(selected);
+              return;
+            }
             const dimButton = button.closest("[data-figure-dim]");
             if (dimButton) {
               const dim = dimButton.dataset.figureDim;
@@ -13239,7 +13343,8 @@
       const api = {
         init, pick, insertFiles, scan, mount, unmount, unmountAll, pause, resume,
         suspendObserver, resumeObserver, snapshot, captureAll, pluginUsage, insertHTML,
-        setScale, setDimension, resetSize, remove, select, prepareClone, storeJSON, storeBytes, savedStoreBytes,
+        setScale, setDimension, resetSize, toggleCaption,
+        remove, select, prepareClone, storeJSON, storeBytes, savedStoreBytes,
         get store() {return store;},
         get selected() {return selected;},
       };
@@ -18143,16 +18248,35 @@
 
       function buildStatic(captures, {media = "data-uri", paginate = false} = {}) {
         const clone = document.documentElement.cloneNode(true);
-        const figures = [...clone.querySelectorAll("#content figure.figure")];
+        /* Named for the nodes, not the module: the alt-text fallback reads the *live*
+           store, because the clone's `#figure-store` is still text at this point. */
+        const figuresIn = [...clone.querySelectorAll("#content figure.figure")];
         const byId = new Map(captures.map((c) => [c.id, c]));
 
-        figures.forEach((figure, i) => {
+        figuresIn.forEach((figure, i) => {
           const capture = captures[i] || byId.get(figure.dataset.figureId) || null;
           const frame = figure.querySelector(".figure-frame");
-          const caption = (figure.querySelector("figcaption")?.textContent || "").trim();
+          const captionEl = figure.querySelector("figcaption");
+          /* A caption is optional, and a switched-off or empty one is not what a reader sees.
+             Drop it from the copy: a hidden `<figcaption>` is visible to pandoc's reader, so
+             leaving it in would export the caption the author switched off. */
+          const caption = captionEl && figure.getAttribute("data-caption") !== "off"
+            ? (captionEl.textContent || "").trim()
+            : "";
+          if (!caption) {
+            captionEl?.remove();
+            figure.removeAttribute("data-caption");
+          }
           const captured = Boolean(capture && capture.ok && capture.dataUrl);
           const img = document.createElement("img");
-          img.alt = caption;
+          const entry = figures?.store?.figures?.[figure.dataset.figureId];
+          /* The caption is the alt text when there is one. Without one, the source's own
+             name is the only description the figure has (and an empty `alt` would tell a
+             screen reader the image is decorative). */
+          const label = entry && entry.name
+            ? entry.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim()
+            : "";
+          img.alt = caption || label;
           img.src = captured
             ? (media === "files" ? figureFile(i, capture.dataUrl) : capture.dataUrl)
             : placeholder(caption);

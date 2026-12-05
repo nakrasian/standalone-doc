@@ -1,5 +1,7 @@
 # Notebook projection hosts
 
+*The implementation map is [`docs/MARIMO.md`](MARIMO.md); this page is the contract.*
+
 A document can hold its own prose and, beside it, live results computed by a marimo
 notebook. The notebook runs in [marimo Studio](https://marimo-team.github.io/marimo-studio/how-studio-works);
 this document is the *view*, and this page is the contract between the two.

@@ -3,7 +3,7 @@
   "id": "marimo",
   "label": "Notebook hosts",
   "version": "0.3.0",
-  "api": 4,
+  "api": 5,
   "island": "sealed",
   "entry": "marimo",
   "about": "Place, reorder and remove the notebook results a Studio view parks in its hidden library. Available results and value: slots live in Insert \u2192 Notebook results; the panel reports state and removes placed blocks.",
