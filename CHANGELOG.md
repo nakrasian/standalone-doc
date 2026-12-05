@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — captions are optional
+## v0.14.1 — 2026-12-05
 
 A figure used to arrive with a caption the importer invented from its filename, so every
 image started with text nobody wrote and the only way to have a bare figure was to delete
