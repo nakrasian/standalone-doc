@@ -221,7 +221,7 @@
     },
     {
       "tag": "v0.15.0",
-      "date": null,
+      "date": "2026-12-05",
       "base": "https://cdn.jsdelivr.net/gh/nakrasian/standalone-doc@v0.15.0/dist/cdn",
       "hostApi": 5,
       "assets": 32,
