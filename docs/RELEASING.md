@@ -70,10 +70,22 @@ published asset at the tag and compares the bytes with the hash a document verif
 The `@main` files (`dist/runtime.json`, `dist/registry.json`, `dist/plugins/index.json`) are
 the ones that can lag, because jsDelivr caches branch refs (`s-maxage` measured at 43200 s —
 12 hours). Purging is how a release becomes *discoverable* sooner; it is not instant and not
-guaranteed. Observed on v0.14.1: ten minutes after the push and two accepted purges, jsDelivr
-still served the previous `dist/runtime.json` while its metadata API already agreed with
-GitHub. If a reader or a library reports the previous release as newest, that is this cache
-and not the code.
+guaranteed. Three things are worth knowing before chasing it:
+
+- **One purge is not always enough.** On v0.14.1, two accepted purges left production on the
+  previous index; a third flipped `cdn.jsdelivr.net` within thirty seconds. Re-run it.
+- **Providers cache separately.** At the same moment `cdn.jsdelivr.net` had the new index,
+  `fastly.jsdelivr.net` still served the old one. A stale report from one reader can be that
+  provider's edge and nothing else.
+- **The origin is checkable without the CDN's cooperation.** For v0.14.1, jsDelivr's package
+  metadata already hashed `@main/dist/runtime.json` to the new bytes and
+  `testingcf.jsdelivr.net` served them, while the production providers still served the
+  previous file. Metadata fresh + `testingcf` fresh + production stale is a cache lag, not a
+  push that failed.
+
+So if a reader or a library reports the previous release as newest, that is this cache and
+not the code — and if it persists for longer than a day, the thing to check is whether
+`@main` was purged at all.
 
 ## 5. The catalog's date
 
